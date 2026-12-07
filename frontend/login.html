@@ -3,37 +3,115 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Masuk — AgniVision</title>
+  <title>Masuk — Hotspot Validator</title>
+  <link rel="icon" type="image/svg+xml" href="logo-icon.svg" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .kisi {
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
+      background-size: 64px 64px;
+    }
+    .ping {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: ping 3.4s ease-out infinite;
+    }
+    @keyframes ping {
+      0%   { transform: scale(1);   opacity: 0.55; }
+      80%, 100% { transform: scale(3.6); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ping { animation: none; opacity: 0.25; }
+    }
+  </style>
 </head>
-<body class="bg-slate-900 text-slate-800 font-sans min-h-screen flex items-center justify-center p-4">
-  <div class="bg-white max-w-md w-full p-8 rounded-2xl shadow-xl space-y-6">
-    <div class="text-center space-y-1">
-      <span class="text-4xl">🔥</span>
-      <h1 class="text-2xl font-bold text-slate-900">AgniVision</h1>
-      <p class="text-xs text-slate-500">Masuk dengan akun yang terdaftar untuk mengakses sistem pemantauan Karhutla.</p>
-    </div>
+<body class="bg-slate-900 text-slate-800 font-sans">
+  <div class="relative min-h-screen overflow-hidden kisi flex items-center justify-center p-4">
 
-    <form onsubmit="handleLogin(event)" class="space-y-4">
-      <div>
-        <label class="block text-xs font-bold text-slate-700 mb-1">Alamat Email *</label>
-        <input type="email" id="email" placeholder="contoh: petugas@karhutla.id" required
-          class="w-full border border-slate-300 rounded-xl p-3 text-sm focus:outline-none focus:border-amber-600" />
-      </div>
-      <div>
-        <label class="block text-xs font-bold text-slate-700 mb-1">Password *</label>
-        <input type="password" id="password" required autocomplete="current-password"
-          class="w-full border border-slate-300 rounded-xl p-3 text-sm focus:outline-none focus:border-amber-600" />
-      </div>
-      <p id="pesan-error" class="text-xs text-red-600 hidden"></p>
-      <button type="submit" id="btn-login"
-        class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-3 rounded-xl text-sm shadow transition">
-        Masuk ke Dasbor &rarr;
-      </button>
-    </form>
+    <!-- Latar: kontur tanah dan titik panas -->
+    <svg class="absolute inset-0 w-full h-full" viewBox="0 0 1200 800"
+         preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <path id="kontur" fill="none" vector-effect="non-scaling-stroke"
+          d="M-300,-60 C-260,-200 -80,-260 60,-220 C220,-180 320,-80 300,50 C280,170 150,250 0,240 C-150,230 -330,120 -300,-60 Z" />
+      </defs>
+      <g stroke="#475569" stroke-width="1.2" opacity="0.45">
+        <use href="#kontur" transform="translate(860 420) scale(0.35) rotate(10)" />
+        <use href="#kontur" transform="translate(860 420) scale(0.6) rotate(6)" />
+        <use href="#kontur" transform="translate(860 420) scale(0.85) rotate(2)" />
+        <use href="#kontur" transform="translate(860 420) scale(1.1) rotate(-2)" />
+        <use href="#kontur" transform="translate(860 420) scale(1.4) rotate(-6)" />
+        <use href="#kontur" transform="translate(860 420) scale(1.75) rotate(-9)" />
+      </g>
+      <g stroke="#475569" stroke-width="1.2" opacity="0.3">
+        <use href="#kontur" transform="translate(180 700) scale(0.3) rotate(-14)" />
+        <use href="#kontur" transform="translate(180 700) scale(0.55) rotate(-10)" />
+        <use href="#kontur" transform="translate(180 700) scale(0.85) rotate(-6)" />
+      </g>
 
-    <div class="bg-slate-50 p-3 rounded-lg border text-[11px] text-slate-500 text-center">
-      Belum punya akun? Hubungi admin sistem.
+      <!-- Titik panas -->
+      <g fill="#F26B1D">
+        <circle class="ping" cx="930" cy="250" r="7" />
+        <circle cx="930" cy="250" r="5" />
+        <circle class="ping" cx="760" cy="560" r="7" style="animation-delay: 1.1s" />
+        <circle cx="760" cy="560" r="5" />
+        <circle class="ping" cx="1040" cy="600" r="7" style="animation-delay: 2.2s" />
+        <circle cx="1040" cy="600" r="5" />
+        <circle class="ping" cx="560" cy="690" r="7" style="animation-delay: 0.6s" />
+        <circle cx="560" cy="690" r="5" />
+      </g>
+    </svg>
+
+    <div class="relative w-full max-w-5xl grid lg:grid-cols-2 gap-12 items-center">
+
+      <!-- Sisi kiri: hanya tampil di layar lebar -->
+      <div class="hidden lg:block text-white space-y-6">
+        <div class="flex items-center gap-3">
+          <img src="logo-icon.svg" alt="" class="h-12 w-auto" />
+          <span class="text-xl font-bold tracking-wide">Hotspot Validator</span>
+        </div>
+        <h2 class="text-4xl font-bold leading-tight">
+          Pantau titik panas karhutla di Kalimantan.
+        </h2>
+        <ul class="space-y-3 text-slate-300 text-sm">
+          <li class="flex gap-3"><span class="mt-1.5 h-2 w-2 rounded-full bg-orange-500 shrink-0"></span>Titik panas dari satelit NASA FIRMS</li>
+          <li class="flex gap-3"><span class="mt-1.5 h-2 w-2 rounded-full bg-orange-500 shrink-0"></span>Skor risiko lengkap dengan faktor penjelasnya</li>
+          <li class="flex gap-3"><span class="mt-1.5 h-2 w-2 rounded-full bg-orange-500 shrink-0"></span>Laporan warga dan verifikasi petugas lapangan</li>
+        </ul>
+      </div>
+
+      <!-- Kartu login -->
+      <div class="bg-white w-full max-w-md justify-self-center lg:justify-self-end p-8 rounded-2xl shadow-xl space-y-6">
+        <div class="text-center space-y-1">
+          <img src="logo-icon.svg" alt="Hotspot Validator" class="h-14 w-auto mx-auto lg:hidden" />
+          <h1 class="text-2xl font-bold text-slate-900">Masuk</h1>
+          <p class="text-xs text-slate-500">Gunakan akun yang terdaftar untuk membuka sistem pemantauan.</p>
+        </div>
+
+        <form onsubmit="handleLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Alamat Email *</label>
+            <input type="email" id="email" placeholder="contoh: petugas@karhutla.id" required
+              class="w-full border border-slate-300 rounded-xl p-3 text-sm focus:outline-none focus:border-amber-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Password *</label>
+            <input type="password" id="password" required autocomplete="current-password"
+              class="w-full border border-slate-300 rounded-xl p-3 text-sm focus:outline-none focus:border-amber-600" />
+          </div>
+          <p id="pesan-error" class="text-xs text-red-600 hidden"></p>
+          <button type="submit" id="btn-login"
+            class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-3 rounded-xl text-sm shadow transition">
+            Masuk ke Dasbor &rarr;
+          </button>
+        </form>
+
+        <div class="bg-slate-50 p-3 rounded-lg border text-[11px] text-slate-500 text-center">
+          Belum punya akun? Hubungi admin sistem.
+        </div>
+      </div>
     </div>
   </div>
 

@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AgniVision — Pemantauan Prioritas Karhutla</title>
+  <link rel="icon" type="image/svg+xml" href="logo-icon.svg" />
   <script src="auth.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -15,8 +16,49 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     #map { height: 520px; z-index: 1; }
+    @media (max-width: 640px) { #map { height: 320px; } }
     html.dark .leaflet-tile-pane {
       filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+    }
+
+    @keyframes hv-masuk {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: none; }
+    }
+    .hv-enter { animation: hv-masuk 0.32s ease-out both; }
+
+    .hv-pulse-wrap { background: transparent; border: 0; }
+    .hv-pulse-wrap .hv-dot,
+    .hv-pulse-wrap .hv-pulse {
+      position: absolute; left: 50%; top: 50%;
+      width: 16px; height: 16px; margin: -8px 0 0 -8px;
+      border-radius: 9999px;
+    }
+    .hv-pulse-wrap .hv-dot { background: #dc2626; border: 2px solid #fff; }
+    .hv-pulse-wrap .hv-pulse {
+      background: rgba(220, 38, 38, 0.55);
+      animation: hv-denyut 1.8s ease-out infinite;
+    }
+    @keyframes hv-denyut {
+      0%   { transform: scale(1);   opacity: 0.7; }
+      100% { transform: scale(3.2); opacity: 0; }
+    }
+
+    button { transition: transform 0.12s ease; }
+    button:active:not(:disabled) { transform: scale(0.97); }
+    button:disabled { opacity: 0.6; cursor: wait; }
+
+    .hv-spin {
+      display: inline-block; width: 0.9em; height: 0.9em; margin-right: 0.4em;
+      border: 2px solid currentColor; border-right-color: transparent;
+      border-radius: 9999px; vertical-align: -0.1em;
+      animation: hv-putar 0.7s linear infinite;
+    }
+    @keyframes hv-putar { to { transform: rotate(360deg); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hv-enter, .hv-pulse-wrap .hv-pulse, .hv-spin { animation: none; }
+      button { transition: none; }
     }
   </style>
 </head>
@@ -29,77 +71,278 @@
       localStorage.removeItem('hv_user_role');
       window.location.href = 'login.html';
     }
+
+    let sidebarOpen = window.innerWidth >= 768;
+
+    function renderSidebar() {
+      const sidebar = document.getElementById('app-sidebar');
+      const overlay = document.getElementById('sidebar-overlay');
+      const header = document.getElementById('app-header');
+      const main = document.getElementById('app-main');
+      const isDesktop = window.innerWidth >= 768;
+
+      if (!sidebar) return;
+
+      if (sidebarOpen) {
+        sidebar.style.transform = 'translateX(0)';
+        if (isDesktop) {
+          if (overlay) overlay.classList.add('hidden');
+          if (header) header.style.paddingLeft = '17.5rem';
+          if (main) main.style.marginLeft = '16rem';
+        } else {
+          if (overlay) overlay.classList.remove('hidden');
+          if (header) header.style.paddingLeft = '';
+          if (main) main.style.marginLeft = '';
+        }
+      } else {
+        sidebar.style.transform = 'translateX(-100%)';
+        if (overlay) overlay.classList.add('hidden');
+        if (header) header.style.paddingLeft = '';
+        if (main) main.style.marginLeft = '';
+      }
+
+      setTimeout(() => {
+        if (typeof map !== 'undefined' && map.invalidateSize) map.invalidateSize();
+      }, 220);
+    }
+
+    function toggleSidebar() {
+      sidebarOpen = !sidebarOpen;
+      renderSidebar();
+    }
+
+    window.addEventListener('DOMContentLoaded', renderSidebar);
+    window.addEventListener('resize', renderSidebar);
   </script>
 
-  <nav class="bg-slate-900 dark:bg-slate-900/95 border-b border-slate-800 text-white px-6 py-4 flex flex-wrap justify-between items-center shadow-md">
+  <!-- Overlay gelap saat sidebar dibuka di HP -->
+  <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/60 z-40 hidden"></div>
+
+  <!-- Sidebar Kiri -->
+  <aside id="app-sidebar" class="fixed top-0 left-0 h-full w-64 bg-slate-900 border-r border-slate-800 text-white z-50 transition-transform duration-200 ease-in-out flex flex-col justify-between p-4 shadow-2xl">
+    <div>
+      <!-- Kepala Sidebar: Logo & Judul -->
+      <div class="flex items-center border-b border-slate-800 pb-4 mb-4">
+        <div class="flex items-center space-x-3">
+          <img src="logo-icon.svg" alt="AgniVision" class="h-8 w-auto" />
+          <div>
+            <span class="font-bold text-base tracking-wide block leading-tight">AgniVision</span>
+            <span class="text-[11px] text-slate-400">Karhutla AI Monitor</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Menu Navigasi (Publik / Petugas Lapangan) -->
+      <p class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold px-3 mb-2">Menu Navigasi</p>
+      <nav class="flex flex-col space-y-1.5 text-sm">
+        <button type="button" id="nav-peta" onclick="switchView('peta')" class="w-full text-left bg-amber-600 text-white px-3 py-2.5 rounded-lg font-medium flex items-center gap-2.5 shadow-sm transition">
+          <span>🗺️</span> Dasbor Peta
+        </button>
+        <button type="button" id="nav-lapor" onclick="switchView('lapor')" class="w-full text-left text-slate-300 hover:bg-slate-800 hover:text-white px-3 py-2.5 rounded-lg flex items-center gap-2.5 transition">
+          <span>📸</span> Form Lapor Warga
+        </button>
+      </nav>
+
+      <!-- Pemisah & Menu Admin (Privat) -->
+      <div class="border-t border-slate-800 my-4"></div>
+      <p class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold px-3 mb-2 flex items-center justify-between">
+        <span>Menu Admin</span>
+        <span class="text-[10px] bg-slate-800 text-amber-400 px-1.5 py-0.5 rounded border border-slate-700">Privat</span>
+      </p>
+      <nav class="flex flex-col space-y-1.5 text-sm">
+        <a href="admin.html" class="text-slate-300 hover:bg-slate-800 hover:text-white px-3 py-2.5 rounded-lg flex items-center gap-2.5 transition">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          Panel Admin
+        </a>
+      </nav>
+    </div>
+
+    <!-- Tombol Keluar di Bawah -->
+    <div class="border-t border-slate-800 pt-3 text-sm">
+      <button type="button" onclick="logoutUser()" class="w-full text-left bg-red-700/90 hover:bg-red-600 text-white px-3 py-2.5 rounded-lg font-medium flex items-center gap-2.5 transition">
+        <span>🚪</span> Keluar
+      </button>
+    </div>
+  </aside>
+
+  <!-- Header Atas (Dark Mode di Luar List Sidebar) -->
+  <header id="app-header" class="bg-slate-900 dark:bg-slate-900/95 border-b border-slate-800 text-white px-4 sm:px-6 py-3.5 flex justify-between items-center shadow-md sticky top-0 z-30 transition-all duration-200">
     <div class="flex items-center space-x-3">
-      <span class="text-2xl">🔥</span>
+      <button type="button" onclick="toggleSidebar()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 p-2 rounded-lg text-lg leading-none" aria-label="Buka/Tutup Menu">
+        ☰
+      </button>
       <div>
-        <h1 class="font-bold text-lg tracking-wide">AgniVision</h1>
-        <p class="text-xs text-slate-400">Sistem Verifikasi Titik Panas Karhutla Berbasis AI</p>
+        <h1 id="header-title" class="font-bold text-base sm:text-lg tracking-wide">AgniVision</h1>
+        <p id="header-subtitle" class="text-[11px] sm:text-xs text-slate-400">Sistem Verifikasi Titik Panas Karhutla Berbasis AI</p>
       </div>
     </div>
-    <div class="flex flex-wrap items-center gap-2 mt-2 sm:mt-0 text-sm">
-      <a href="index.html" class="bg-amber-600 px-3 py-1.5 rounded font-medium">Dasbor Peta</a>
-      <a href="lapor.html" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded">Form Lapor Warga</a>
-      <a href="admin.html" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded">Panel Admin</a>
-      <button onclick="toggleTheme()" id="theme-toggle" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded font-medium transition">
+
+    <div class="flex items-center">
+      <button type="button" onclick="toggleTheme()" id="theme-toggle" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition">
         🌙 Dark
       </button>
-      <button onclick="logoutUser()" class="bg-red-700 hover:bg-red-600 px-3 py-1.5 rounded font-medium">Keluar</button>
     </div>
-  </nav>
+  </header>
 
-  <main class="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-      <div class="bg-white dark:bg-slate-900 p-4 rounded-xl shadow-sm border-l-4 border-red-600 transition-colors">
-        <p class="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold">Kemungkinan Besar Api</p>
-        <p id="count-high" class="text-2xl font-bold text-red-600 dark:text-red-500 mt-1">0</p>
-      </div>
-      <div class="bg-white dark:bg-slate-900 p-4 rounded-xl shadow-sm border-l-4 border-amber-500 transition-colors">
-        <p class="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold">Perlu Dicek</p>
-        <p id="count-med" class="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">0</p>
-      </div>
-      <div class="bg-white dark:bg-slate-900 p-4 rounded-xl shadow-sm border-l-4 border-emerald-600 transition-colors">
-        <p class="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold">Kemungkinan Alarm Palsu</p>
-        <p id="count-low" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">0</p>
-      </div>
-      <div class="bg-white dark:bg-slate-900 p-4 rounded-xl shadow-sm flex flex-col justify-center space-y-2 transition-colors">
-        <button onclick="triggerIngest(true)" class="bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-semibold py-2 px-3 rounded-lg transition">
-          ⚡ Simulasi Tarik Data Satelit
-        </button>
-        <button onclick="triggerIngest(false)" class="bg-blue-700 hover:bg-blue-600 text-white text-xs font-semibold py-2 px-3 rounded-lg transition">
-          🛰️ Tarik Live NASA FIRMS
-        </button>
-      </div>
-    </div>
-
-    <div class="bg-white dark:bg-slate-900 p-4 rounded-xl shadow-sm flex flex-wrap justify-between items-center gap-3 transition-colors">
-      <div class="flex items-center space-x-2 text-sm">
-        <label class="font-semibold">Filter Level:</label>
-        <select id="filter-level" onchange="loadHotspots()" class="border dark:border-slate-700 rounded-lg px-3 py-1.5 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100">
-          <option value="SEMUA">Semua Level (Termasuk Alarm Palsu)</option>
-          <option value="Kemungkinan besar api">🔴 Kemungkinan Besar Api</option>
-          <option value="Perlu dicek">🟡 Perlu Dicek</option>
-          <option value="Kemungkinan alarm palsu">🟢 Kemungkinan Alarm Palsu</option>
-        </select>
-      </div>
-      <button onclick="exportCSV()" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-2 rounded-lg font-medium">
-        📥 Ekspor Antrean CSV
-      </button>
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div class="lg:col-span-2 bg-white dark:bg-slate-900 p-3 rounded-xl shadow-sm transition-colors">
-        <div id="map" class="rounded-lg"></div>
-      </div>
-
-      <div class="bg-white dark:bg-slate-900 p-4 rounded-xl shadow-sm flex flex-col h-[544px] transition-colors">
-        <h2 class="font-bold text-base mb-1">📋 Antrean Prioritas Petugas</h2>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Diurutkan berdasarkan skor probabilitas tertinggi & jarak permukiman terdekat.</p>
-        <div id="queue-list" class="overflow-y-auto space-y-3 flex-1 pr-1">
-          <p class="text-sm text-slate-400">Memuat data...</p>
+  <!-- Konten Utama -->
+  <main id="app-main" class="p-4 sm:p-6 transition-all duration-200">
+    <!-- ==================== VIEW 1: DASBOR PETA ==================== -->
+    <div id="view-peta" class="max-w-7xl mx-auto space-y-6 hv-enter">
+      <!-- Kartu Ringkasan Interaktif & Tombol Tarik Data -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+        <div id="card-high" onclick="toggleCardFilter('Kemungkinan besar api')" role="button" tabindex="0" title="Klik untuk menampilkan hanya Kemungkinan Besar Api" class="cursor-pointer bg-white dark:bg-slate-900 p-4 rounded-xl shadow-sm border-l-4 border-red-600 hover:bg-red-50/60 dark:hover:bg-slate-800/80 transition-all select-none">
+          <div class="flex justify-between items-center gap-1">
+            <p class="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold">Kemungkinan Besar Api</p>
+            <span id="badge-card-high" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-600 text-white shrink-0">AKTIF</span>
+          </div>
+          <p id="count-high" class="text-2xl font-bold text-red-600 dark:text-red-500 mt-1">0</p>
         </div>
+
+        <div id="card-med" onclick="toggleCardFilter('Perlu dicek')" role="button" tabindex="0" title="Klik untuk menampilkan hanya Perlu Dicek" class="cursor-pointer bg-white dark:bg-slate-900 p-4 rounded-xl shadow-sm border-l-4 border-amber-500 hover:bg-amber-50/60 dark:hover:bg-slate-800/80 transition-all select-none">
+          <div class="flex justify-between items-center gap-1">
+            <p class="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold">Perlu Dicek</p>
+            <span id="badge-card-med" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-600 text-white shrink-0">AKTIF</span>
+          </div>
+          <p id="count-med" class="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">0</p>
+        </div>
+
+        <div id="card-low" onclick="toggleCardFilter('Kemungkinan alarm palsu')" role="button" tabindex="0" title="Klik untuk menampilkan hanya Kemungkinan Alarm Palsu" class="cursor-pointer bg-white dark:bg-slate-900 p-4 rounded-xl shadow-sm border-l-4 border-emerald-600 hover:bg-emerald-50/60 dark:hover:bg-slate-800/80 transition-all select-none">
+          <div class="flex justify-between items-center gap-1">
+            <p class="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold">Kemungkinan Alarm Palsu</p>
+            <span id="badge-card-low" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-600 text-white shrink-0">AKTIF</span>
+          </div>
+          <p id="count-low" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">0</p>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl shadow-sm flex flex-col justify-center space-y-2 transition-colors">
+          <button onclick="triggerIngest(true, this)" class="bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-semibold py-2 px-3 rounded-lg transition">
+            ⚡ Simulasi Tarik Data Satelit
+          </button>
+          <button onclick="triggerIngest(false, this)" class="bg-blue-700 hover:bg-blue-600 text-white text-xs font-semibold py-2 px-3 rounded-lg transition">
+            🛰️ Tarik Live NASA FIRMS
+          </button>
+        </div>
+      </div>
+
+      <!-- Bar Filter, Search Bar Lokasi, Lokasi Real-Time & Ekspor CSV -->
+      <div class="bg-white dark:bg-slate-900 p-4 rounded-xl shadow-sm flex flex-wrap justify-between items-center gap-3 transition-colors">
+        <div class="flex flex-wrap items-center gap-3 text-sm flex-1">
+          <div class="flex items-center space-x-2">
+            <label class="font-semibold whitespace-nowrap">Filter Level:</label>
+            <select id="filter-level" onchange="loadHotspots()" class="border dark:border-slate-700 rounded-lg px-3 py-1.5 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+              <option value="SEMUA">Semua Level (Termasuk Alarm Palsu)</option>
+              <option value="Kemungkinan besar api">🔴 Kemungkinan Besar Api</option>
+              <option value="Perlu dicek">🟡 Perlu Dicek</option>
+              <option value="Kemungkinan alarm palsu">🟢 Kemungkinan Alarm Palsu</option>
+            </select>
+          </div>
+
+          <form onsubmit="cariLokasi(event, this.querySelector('button'))" class="flex items-center gap-1.5 flex-1 min-w-[210px] max-w-md">
+            <input
+              type="text"
+              id="input-cari-lokasi"
+              placeholder="🔍 Cari kota, kabupaten, atau daerah..."
+              class="w-full border dark:border-slate-700 rounded-lg px-3 py-1.5 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+            />
+            <button type="submit" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg font-medium whitespace-nowrap">
+              Cari
+            </button>
+          </form>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-live-loc" onclick="toggleLiveLocation()" class="text-xs bg-blue-700 hover:bg-blue-600 text-white px-3 py-2 rounded-lg font-medium transition">
+            📍 Lokasi Saya: OFF
+          </button>
+          <button type="button" onclick="exportCSV()" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-2 rounded-lg font-medium">
+            📥 Ekspor CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- Peta & Antrean Prioritas -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-white dark:bg-slate-900 p-3 rounded-xl shadow-sm transition-colors">
+          <div id="map" class="rounded-lg"></div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl shadow-sm flex flex-col h-[440px] lg:h-[544px] transition-colors">
+          <h2 class="font-bold text-base mb-1">📋 Antrean Prioritas Petugas</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Diurutkan berdasarkan skor probabilitas tertinggi & jarak permukiman terdekat.</p>
+          <div id="queue-list" class="overflow-y-auto space-y-3 flex-1 pr-1">
+            <p class="text-sm text-slate-400">Memuat data...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 2: FORM LAPOR WARGA (TRANSISI LANGSUNG) ==================== -->
+    <div id="view-lapor" class="hidden max-w-xl mx-auto hv-enter">
+      <div class="bg-white dark:bg-slate-900 border dark:border-slate-800 p-6 rounded-2xl shadow-sm space-y-5 transition-colors">
+        <div class="flex items-start justify-between gap-2 border-b dark:border-slate-800 pb-4">
+          <div>
+            <h2 class="text-xl font-bold">📸 Kirim Foto Bukti Api / Asap</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Foto Anda akan divalidasi otomatis oleh AI Vision untuk mempercepat prioritas penanganan petugas.</p>
+          </div>
+          <button type="button" onclick="switchView('peta')" class="text-xs bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-3 py-1.5 rounded-lg font-medium shrink-0 transition">
+            &larr; Ke Peta
+          </button>
+        </div>
+    <script>
+    // Jalankan langsung sebelum DOM selesai dirender agar tidak berkedip ke Dasbor Peta
+    if (new URLSearchParams(window.location.search).get('view') === 'lapor') {
+      document.getElementById('view-peta').classList.add('hidden');
+      document.getElementById('view-lapor').classList.remove('hidden');
+      document.getElementById('nav-peta').className = 'w-full text-left text-slate-300 hover:bg-slate-800 hover:text-white px-3 py-2.5 rounded-lg flex items-center gap-2.5 transition';
+      document.getElementById('nav-lapor').className = 'w-full text-left bg-amber-600 text-white px-3 py-2.5 rounded-lg font-medium flex items-center gap-2.5 shadow-sm transition';
+      document.getElementById('header-title').innerText = 'Form Lapor Warga';
+      document.getElementById('header-subtitle').innerText = 'Validasi Bukti Foto Asap & Api Menggunakan AI Vision';
+      window.history.replaceState({}, '', 'index.html');
+    }
+  </script>
+
+        <form id="form-lapor" onsubmit="kirimLaporan(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold mb-1">1. Ambil / Unggah Foto Kejadian (Maks 5 MB) *</label>
+            <input type="file" id="foto" accept="image/*" capture="environment" required class="w-full border dark:border-slate-700 rounded-lg p-2 text-sm bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold mb-1">2. Lokasi Kejadian (Koordinat GPS) *</label>
+            <div class="grid grid-cols-2 gap-2">
+              <input type="number" step="any" id="lapor-lat" placeholder="Latitude (mis. -2.21)" required class="border dark:border-slate-700 rounded-lg p-2 text-sm bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+              <input type="number" step="any" id="lapor-lon" placeholder="Longitude (mis. 113.91)" required class="border dark:border-slate-700 rounded-lg p-2 text-sm bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+            </div>
+            <div class="flex flex-wrap gap-2 mt-2">
+              <button type="button" id="btn-gps-lapor" onclick="ambilGPSLapor()" class="text-xs bg-blue-100 dark:bg-blue-950/80 hover:bg-blue-200 dark:hover:bg-blue-900 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-semibold px-3 py-1.5 rounded-lg transition">
+                📍 Ambil GPS Otomatis
+              </button>
+              <button type="button" onclick="isiKoordinatDekatHotspot()" class="text-xs bg-amber-100 dark:bg-amber-950/80 hover:bg-amber-200 dark:hover:bg-amber-900 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-semibold px-3 py-1.5 rounded-lg transition">
+                🎯 Simulasi Dekat Titik Aktif
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold mb-1">3. Catatan Kondisi (Opsional)</label>
+            <textarea id="lapor-catatan" rows="2" placeholder="Misal: Asap tebal terlihat di belakang kebun sawit arah utara..." class="w-full border dark:border-slate-700 rounded-lg p-2 text-sm bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold mb-1">4. Nomor WA / Kontak (Opsional, dijaga kerahasiaannya)</label>
+            <input type="text" id="lapor-kontak" placeholder="0812xxxx" class="w-full border dark:border-slate-700 rounded-lg p-2 text-sm bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+          </div>
+
+          <button type="submit" id="btn-submit-lapor" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-xl text-sm shadow transition">
+            🚀 Kirim Laporan Sekarang
+          </button>
+        </form>
+
+        <!-- Hasil Validasi AI -->
+        <div id="result-box" class="hidden p-4 rounded-xl border text-sm space-y-1.5"></div>
       </div>
     </div>
   </main>
@@ -130,8 +373,333 @@
 
     applyTheme(localStorage.getItem('hv_theme') === 'dark');
 
+    /* ==================== TRANSISI ANTAR TAMPILAN (SPA) ==================== */
+    function replayEnterAnim(el) {
+      if (!el) return;
+      el.classList.remove('hv-enter');
+      void el.offsetWidth;
+      el.classList.add('hv-enter');
+    }
+
+    function switchView(viewName, focusLat = null, focusLon = null) {
+      const viewPeta = document.getElementById('view-peta');
+      const viewLapor = document.getElementById('view-lapor');
+      const navPeta = document.getElementById('nav-peta');
+      const navLapor = document.getElementById('nav-lapor');
+      const headerTitle = document.getElementById('header-title');
+      const headerSub = document.getElementById('header-subtitle');
+
+      const aktifClass = 'w-full text-left bg-amber-600 text-white px-3 py-2.5 rounded-lg font-medium flex items-center gap-2.5 shadow-sm transition';
+      const nonAktifClass = 'w-full text-left text-slate-300 hover:bg-slate-800 hover:text-white px-3 py-2.5 rounded-lg flex items-center gap-2.5 transition';
+
+      if (viewName === 'lapor') {
+        viewPeta.classList.add('hidden');
+        viewLapor.classList.remove('hidden');
+        replayEnterAnim(viewLapor);
+        navLapor.className = aktifClass;
+        navPeta.className = nonAktifClass;
+        headerTitle.innerText = 'Form Lapor Warga';
+        headerSub.innerText = 'Validasi Bukti Foto Asap & Api Menggunakan AI Vision';
+      } else {
+        viewLapor.classList.add('hidden');
+        viewPeta.classList.remove('hidden');
+        replayEnterAnim(viewPeta);
+        navPeta.className = aktifClass;
+        navLapor.className = nonAktifClass;
+        headerTitle.innerText = 'AgniVision';
+        headerSub.innerText = 'Sistem Verifikasi Titik Panas Karhutla Berbasis AI';
+
+        setTimeout(() => {
+          map.invalidateSize();
+          if (focusLat !== null && focusLon !== null) {
+            map.flyTo([focusLat, focusLon], 12, { duration: 1.2 });
+          }
+        }, 120);
+      }
+
+      if (window.innerWidth < 768 && sidebarOpen) {
+        toggleSidebar();
+      }
+    }
+
+    /* ==================== LOGIKA FORM LAPOR WARGA ==================== */
+    function ambilGPSLapor() {
+      const btn = document.getElementById('btn-gps-lapor');
+      if (!navigator.geolocation) {
+        alert('Browser tidak mendukung GPS.');
+        return;
+      }
+      const teksAwal = btn.innerText;
+      btn.disabled = true;
+      btn.innerText = '⏳ Mencari GPS...';
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          document.getElementById('lapor-lat').value = pos.coords.latitude.toFixed(5);
+          document.getElementById('lapor-lon').value = pos.coords.longitude.toFixed(5);
+          btn.disabled = false;
+          btn.innerText = '✅ GPS Terisi';
+          setTimeout(() => { btn.innerText = teksAwal; }, 2000);
+        },
+        () => {
+          alert('Gagal mengambil GPS, pastikan izin lokasi aktif atau gunakan tombol simulasi.');
+          btn.disabled = false;
+          btn.innerText = teksAwal;
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    function isiKoordinatDekatHotspot() {
+      if (currentData && currentData.length > 0) {
+        document.getElementById('lapor-lat').value = currentData[0].lat;
+        document.getElementById('lapor-lon').value = currentData[0].lon;
+      } else {
+        alert('Belum ada data titik panas aktif di peta.');
+      }
+    }
+
+    async function kirimLaporan(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-submit-lapor');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="hv-spin"></span>Memvalidasi Foto dengan AI...';
+
+      try {
+        const latVal = parseFloat(document.getElementById('lapor-lat').value);
+        const lonVal = parseFloat(document.getElementById('lapor-lon').value);
+
+        const formData = new FormData();
+        formData.append('foto', document.getElementById('foto').files[0]);
+        formData.append('lat', latVal);
+        formData.append('lon', lonVal);
+        formData.append('catatan', document.getElementById('lapor-catatan').value);
+        formData.append('kontak', document.getElementById('lapor-kontak').value);
+
+        const res = await fetch('/api/reports', { method: 'POST', body: formData });
+        const data = await res.json();
+
+        const box = document.getElementById('result-box');
+        box.classList.remove('hidden');
+        if (data.valid) {
+          box.className = 'p-4 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/80 text-emerald-900 dark:text-emerald-200 text-sm space-y-1';
+          box.innerHTML = `
+            <p class="font-bold text-base">✅ Laporan Tervalidasi AI (${data.label_ai.toUpperCase()} — ${Math.round(data.keyakinan_ai * 100)}%)</p>
+            <p class="text-xs">Tiket <b>${data.kode_laporan}</b> diterima. Mengalihkan langsung ke titik lokasi di peta...</p>
+          `;
+          loadHotspots();
+
+          setTimeout(() => {
+            document.getElementById('form-lapor').reset();
+            box.classList.add('hidden');
+            switchView('peta', latVal, lonVal);
+          }, 1500);
+        } else {
+          box.className = 'p-4 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 text-sm space-y-1';
+          box.innerHTML = `
+            <p class="font-bold">⚠️ Laporan Tercatat (${data.kode_laporan}) Namun Tidak Menaikkan Skor</p>
+            <p class="text-xs">Alasan: <b>${data.alasan_tidak_valid}</b> (Label AI: ${data.label_ai})</p>
+          `;
+        }
+      } catch (err) {
+        alert('Gagal mengirim laporan. Periksa koneksi internet atau server.');
+      } finally {
+        btn.disabled = false;
+        btn.innerText = '🚀 Kirim Laporan Sekarang';
+      }
+    }
+
+    /* ==================== LOGIKA DASBOR PETA & FILTER ==================== */
     let markersLayer = L.layerGroup().addTo(map);
+    let searchMarker = null;
+    let userWatchId = null;
+    let userMarker = null;
+    let userAccuracyCircle = null;
+    let firstFix = true;
     let currentData = [];
+    const sudahTampil = new Set();
+    const nilaiLama = {};
+
+    function updateCardHighlight(activeLevel) {
+      const configs = [
+        { id: 'card-high', badge: 'badge-card-high', level: 'Kemungkinan besar api', ring: 'ring-2 ring-red-500' },
+        { id: 'card-med',  badge: 'badge-card-med',  level: 'Perlu dicek',           ring: 'ring-2 ring-amber-500' },
+        { id: 'card-low',  badge: 'badge-card-low',  level: 'Kemungkinan alarm palsu', ring: 'ring-2 ring-emerald-500' }
+      ];
+
+      configs.forEach(c => {
+        const card = document.getElementById(c.id);
+        const badge = document.getElementById(c.badge);
+        if (!card || !badge) return;
+
+        card.classList.remove('ring-2', 'ring-red-500', 'ring-amber-500', 'ring-emerald-500', 'opacity-50');
+        badge.classList.add('hidden');
+
+        if (activeLevel !== 'SEMUA') {
+          if (activeLevel === c.level) {
+            c.ring.split(' ').forEach(cls => card.classList.add(cls));
+            badge.classList.remove('hidden');
+          } else {
+            card.classList.add('opacity-50');
+          }
+        }
+      });
+    }
+
+    function toggleCardFilter(targetLevel) {
+      const selectEl = document.getElementById('filter-level');
+      selectEl.value = (selectEl.value === targetLevel) ? 'SEMUA' : targetLevel;
+      loadHotspots();
+    }
+
+    function toggleLiveLocation() {
+      const btn = document.getElementById('btn-live-loc');
+
+      if (userWatchId !== null) {
+        navigator.geolocation.clearWatch(userWatchId);
+        userWatchId = null;
+        if (userMarker) { map.removeLayer(userMarker); userMarker = null; }
+        if (userAccuracyCircle) { map.removeLayer(userAccuracyCircle); userAccuracyCircle = null; }
+        btn.innerText = '📍 Lokasi Saya: OFF';
+        btn.className = 'text-xs bg-blue-700 hover:bg-blue-600 text-white px-3 py-2 rounded-lg font-medium transition';
+        return;
+      }
+
+      if (!navigator.geolocation) {
+        alert('Browser Anda tidak mendukung pelacakan lokasi GPS.');
+        return;
+      }
+
+      btn.innerText = '⏳ Mencari GPS...';
+      firstFix = true;
+
+      userWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lon = pos.coords.longitude;
+          const akurasi = Math.round(pos.coords.accuracy);
+
+          btn.innerText = '🟢 Lokasi Saya: ON';
+          btn.className = 'text-xs bg-sky-600 hover:bg-sky-500 text-white px-3 py-2 rounded-lg font-medium transition';
+
+          if (userAccuracyCircle) {
+            userAccuracyCircle.setLatLng([lat, lon]).setRadius(akurasi);
+          } else {
+            userAccuracyCircle = L.circle([lat, lon], {
+              radius: akurasi,
+              color: '#2563eb',
+              fillColor: '#3b82f6',
+              fillOpacity: 0.15,
+              weight: 1
+            }).addTo(map);
+          }
+
+          if (userMarker) {
+            userMarker.setLatLng([lat, lon]);
+          } else {
+            const userIcon = L.divIcon({
+              className: 'bg-transparent border-0',
+              html: `<div style="width:16px;height:16px;background:#2563eb;border:3px solid #fff;border-radius:9999px;box-shadow:0 0 0 4px rgba(37,99,235,0.35);"></div>`,
+              iconSize: [16, 16],
+              iconAnchor: [8, 8]
+            });
+            userMarker = L.marker([lat, lon], { icon: userIcon }).addTo(map);
+          }
+
+          userMarker.bindPopup(`
+            <div class="text-xs text-slate-800 space-y-1">
+              <p class="font-bold text-blue-700">📍 Posisi Anda Saat Ini</p>
+              <p>Koordinat: <b>${lat.toFixed(5)}, ${lon.toFixed(5)}</b></p>
+              <p class="text-[11px] text-slate-500">Akurasi GPS: ±${akurasi} meter</p>
+            </div>
+          `);
+
+          if (firstFix) {
+            map.flyTo([lat, lon], 14, { duration: 1.2 });
+            userMarker.openPopup();
+            firstFix = false;
+          }
+        },
+        (err) => {
+          alert('Gagal mengakses lokasi. Pastikan izin lokasi (Location) diizinkan di browser Anda.');
+          userWatchId = null;
+          btn.innerText = '📍 Lokasi Saya: OFF';
+          btn.className = 'text-xs bg-blue-700 hover:bg-blue-600 text-white px-3 py-2 rounded-lg font-medium transition';
+        },
+        {
+          enableHighAccuracy: true,
+          maximumAge: 5000,
+          timeout: 15000
+        }
+      );
+    }
+
+    async function cariLokasi(event, tombol) {
+      event.preventDefault();
+      const input = document.getElementById('input-cari-lokasi');
+      const query = input.value.trim();
+      if (!query) return;
+
+      const teksAwal = tombol.innerHTML;
+      tombol.disabled = true;
+      tombol.innerHTML = '<span class="hv-spin"></span>Cari...';
+
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=id&limit=1&q=${encodeURIComponent(query)}`;
+        const res = await fetch(url, {
+          headers: { 'Accept-Language': 'id' }
+        });
+        const hasil = await res.json();
+
+        if (!hasil || hasil.length === 0) {
+          alert(`Lokasi "${query}" tidak ditemukan. Coba nama kabupaten atau provinsi terdekat.`);
+          return;
+        }
+
+        const tempat = hasil[0];
+        const lat = parseFloat(tempat.lat);
+        const lon = parseFloat(tempat.lon);
+
+        if (searchMarker) {
+          map.removeLayer(searchMarker);
+        }
+
+        map.flyTo([lat, lon], 11, { duration: 1.2 });
+
+        searchMarker = L.marker([lat, lon]).addTo(map);
+        searchMarker.bindPopup(`
+          <div class="text-xs space-y-1 text-slate-800 max-w-[210px]">
+            <p class="font-bold text-amber-700">📍 Hasil Pencarian</p>
+            <p>${tempat.display_name}</p>
+            <p class="text-[11px] text-slate-500">Koordinat: ${lat.toFixed(4)}, ${lon.toFixed(4)}</p>
+          </div>
+        `).openPopup();
+      } catch (err) {
+        alert('Gagal mencari lokasi. Periksa koneksi internet Anda.');
+      } finally {
+        tombol.disabled = false;
+        tombol.innerHTML = teksAwal;
+      }
+    }
+
+    function setCount(id, target) {
+      const el = document.getElementById(id);
+      const dari = nilaiLama[id] ?? 0;
+      nilaiLama[id] = target;
+      if (dari === target || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        el.innerText = target;
+        return;
+      }
+      const mulai = performance.now();
+      const durasi = 600;
+      function langkah(t) {
+        const p = Math.min(1, (t - mulai) / durasi);
+        const halus = 1 - Math.pow(1 - p, 3);
+        el.innerText = Math.round(dari + (target - dari) * halus);
+        if (p < 1) requestAnimationFrame(langkah);
+      }
+      requestAnimationFrame(langkah);
+    }
 
     function getLevelStyle(level) {
       if (level === 'Kemungkinan besar api') {
@@ -156,14 +724,16 @@
 
     async function loadHotspots() {
       const level = document.getElementById('filter-level').value;
+      updateCardHighlight(level);
+
       const res = await fetch(`/api/hotspots?level=${encodeURIComponent(level)}`);
       currentData = await res.json();
 
       const allRes = await fetch('/api/hotspots');
       const allData = await allRes.json();
-      document.getElementById('count-high').innerText = allData.filter(d => d.level === 'Kemungkinan besar api').length;
-      document.getElementById('count-med').innerText = allData.filter(d => d.level === 'Perlu dicek').length;
-      document.getElementById('count-low').innerText = allData.filter(d => d.level === 'Kemungkinan alarm palsu').length;
+      setCount('count-high', allData.filter(d => d.level === 'Kemungkinan besar api').length);
+      setCount('count-med', allData.filter(d => d.level === 'Perlu dicek').length);
+      setCount('count-low', allData.filter(d => d.level === 'Kemungkinan alarm palsu').length);
 
       markersLayer.clearLayers();
       const queueEl = document.getElementById('queue-list');
@@ -176,9 +746,17 @@
 
       currentData.forEach((pt, idx) => {
         const st = getLevelStyle(pt.level);
-        const marker = L.circleMarker([pt.lat, pt.lon], {
-          radius: 9, fillColor: st.color, color: '#fff', weight: 2, opacity: 1, fillOpacity: 0.9
-        });
+        const marker = pt.level === 'Kemungkinan besar api'
+          ? L.marker([pt.lat, pt.lon], {
+              icon: L.divIcon({
+                className: 'hv-pulse-wrap',
+                html: '<span class="hv-pulse"></span><span class="hv-dot"></span>',
+                iconSize: [24, 24], iconAnchor: [12, 12]
+              })
+            })
+          : L.circleMarker([pt.lat, pt.lon], {
+              radius: 9, fillColor: st.color, color: '#fff', weight: 2, opacity: 1, fillOpacity: 0.9
+            });
         marker.bindPopup(`
           <div class="text-xs space-y-1 text-slate-800">
             <p class="font-bold">${st.icon} ${pt.wilayah}</p>
@@ -189,8 +767,13 @@
         `);
         markersLayer.addLayer(marker);
 
+        const animasi = !sudahTampil.has(pt.id) && idx < 30;
+        sudahTampil.add(pt.id);
+        const kelasBaru = animasi ? 'hv-enter' : '';
+        const tundaBaru = animasi ? `animation-delay:${Math.min(idx, 8) * 60}ms` : '';
+
         queueEl.innerHTML += `
-          <div class="border dark:border-slate-800 rounded-lg p-3 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition">
+          <div class="${kelasBaru} border dark:border-slate-800 rounded-lg p-3 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition" style="${tundaBaru}">
             <div class="flex justify-between items-start">
               <span class="text-xs font-bold px-2 py-0.5 rounded border ${st.badge}">${st.icon} ${pt.level}</span>
               <span class="text-sm font-extrabold text-slate-900 dark:text-white">${pt.skor_akhir}<span class="text-xs font-normal text-slate-500 dark:text-slate-400">/100</span></span>
@@ -206,32 +789,50 @@
       });
     }
 
-    async function triggerIngest(simulasi) {
-      const res = await fetch(`/api/ingest/trigger?simulasi=${simulasi}`, { method: 'POST' });
-      const data = await res.json();
-      alert(`Selesai! ${data.titik_baru} titik panas baru diproses AI.`);
-      loadHotspots();
+    async function triggerIngest(simulasi, tombol) {
+      const teksAwal = tombol.innerHTML;
+      tombol.disabled = true;
+      tombol.innerHTML = '<span class="hv-spin"></span>Memproses...';
+      try {
+        const res = await fetch(`/api/ingest/trigger?simulasi=${simulasi}`, { method: 'POST' });
+        if (!res.ok) throw new Error('gagal');
+        const data = await res.json();
+        alert(`Selesai! ${data.titik_baru} titik panas baru diproses AI.`);
+        loadHotspots();
+      } catch (err) {
+        alert('Gagal menarik data. Periksa koneksi atau server.');
+      } finally {
+        tombol.disabled = false;
+        tombol.innerHTML = teksAwal;
+      }
     }
 
-   function exportCSV() {
-    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const header = 'ID,Wilayah,Lat,Lon,Skor,Level,Jenis_Lahan,Jarak_Permukiman_km,Waktu';
-    const rows = currentData.map(d => [
-    d.id, esc(d.wilayah), d.lat, d.lon, d.skor_akhir,
-    esc(d.level), esc(d.jenis_lahan), d.jarak_permukiman_km, esc(d.waktu_akuisisi)
-  ].join(','));
+    function exportCSV() {
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const header = 'ID,Wilayah,Lat,Lon,Skor,Level,Jenis_Lahan,Jarak_Permukiman_km,Waktu';
+      const rows = currentData.map(d => [
+        d.id, esc(d.wilayah), d.lat, d.lon, d.skor_akhir,
+        esc(d.level), esc(d.jenis_lahan), d.jarak_permukiman_km, esc(d.waktu_akuisisi)
+      ].join(','));
 
-  const isi = '\uFEFF' + 'sep=,\n' + [header, ...rows].join('\r\n');
+      const isi = '\uFEFF' + 'sep=,\n' + [header, ...rows].join('\r\n');
 
-  const blob = new Blob([isi], { type: 'text/csv;charset=utf-8;' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'antrean_prioritas_hotspot.csv';
-  a.click();
-  URL.revokeObjectURL(a.href);
-}
+      const blob = new Blob([isi], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'antrean_prioritas_hotspot.csv';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
 
     loadHotspots();
+
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('view') === 'lapor') {
+      switchView('lapor');
+      window.history.replaceState({}, '', 'index.html');
+    }
+
     setInterval(() => { loadHotspots(); }, 15000);
   </script>
 </body>

@@ -3,167 +3,405 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Detail Hotspot & Verifikasi Petugas</title>
+  <title>Detail & Verifikasi Titik Panas — AgniVision</title>
+  <link rel="icon" type="image/svg+xml" href="logo-icon.svg" />
   <script src="auth.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class'
+    }
+  </script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    #detail-map { height: 240px; z-index: 1; }
+    html.dark .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+    }
+  </style>
 </head>
-<body class="bg-slate-100 text-slate-800 font-sans">
-  <nav class="bg-slate-900 text-white px-6 py-4 flex justify-between items-center shadow-md">
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans transition-colors duration-200">
+  <script>
+    function logoutUser() {
+      localStorage.removeItem('hv_user_email');
+      localStorage.removeItem('hv_user_nama');
+      localStorage.removeItem('hv_token');
+      localStorage.removeItem('hv_user_role');
+      window.location.href = 'login.html';
+    }
+
+    let sidebarOpen = window.innerWidth >= 768;
+
+    function renderSidebar() {
+      const sidebar = document.getElementById('app-sidebar');
+      const overlay = document.getElementById('sidebar-overlay');
+      const header = document.getElementById('app-header');
+      const main = document.getElementById('app-main');
+      const isDesktop = window.innerWidth >= 768;
+
+      if (!sidebar) return;
+
+      if (sidebarOpen) {
+        sidebar.style.transform = 'translateX(0)';
+        if (isDesktop) {
+          if (overlay) overlay.classList.add('hidden');
+          if (header) header.style.paddingLeft = '17.5rem';
+          if (main) main.style.marginLeft = '16rem';
+        } else {
+          if (overlay) overlay.classList.remove('hidden');
+          if (header) header.style.paddingLeft = '';
+          if (main) main.style.marginLeft = '';
+        }
+      } else {
+        sidebar.style.transform = 'translateX(-100%)';
+        if (overlay) overlay.classList.add('hidden');
+        if (header) header.style.paddingLeft = '';
+        if (main) main.style.marginLeft = '';
+      }
+
+      setTimeout(() => {
+        if (typeof detailMap !== 'undefined' && detailMap.invalidateSize) detailMap.invalidateSize();
+      }, 220);
+    }
+
+    function toggleSidebar() {
+      sidebarOpen = !sidebarOpen;
+      renderSidebar();
+    }
+
+    window.addEventListener('DOMContentLoaded', renderSidebar);
+    window.addEventListener('resize', renderSidebar);
+  </script>
+
+  <!-- Overlay gelap saat sidebar dibuka di HP -->
+  <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/60 z-40 hidden"></div>
+
+  <!-- Sidebar Kiri -->
+  <aside id="app-sidebar" class="fixed top-0 left-0 h-full w-64 bg-slate-900 border-r border-slate-800 text-white z-50 transition-transform duration-200 ease-in-out flex flex-col justify-between p-4 shadow-2xl">
+    <div>
+      <!-- Kepala Sidebar -->
+      <div class="flex items-center border-b border-slate-800 pb-4 mb-4">
+        <div class="flex items-center space-x-3">
+          <img src="logo-icon.svg" alt="AgniVision" class="h-8 w-auto" />
+          <div>
+            <span class="font-bold text-base tracking-wide block leading-tight">AgniVision</span>
+            <span class="text-[11px] text-slate-400">Karhutla AI Monitor</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Menu Navigasi (Publik / Petugas Lapangan) -->
+      <p class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold px-3 mb-2">Menu Navigasi</p>
+      <nav class="flex flex-col space-y-1.5 text-sm">
+        <a href="index.html" class="text-slate-300 hover:bg-slate-800 hover:text-white px-3 py-2.5 rounded-lg flex items-center gap-2.5 transition">
+          <span>🗺️</span> Dasbor Peta
+        </a>
+        <a href="index.html?view=lapor" class="text-slate-300 hover:bg-slate-800 hover:text-white px-3 py-2.5 rounded-lg flex items-center gap-2.5 transition">
+          <span>📸</span> Form Lapor Warga
+        </a>
+      </nav>
+
+      <!-- Pemisah & Menu Admin (Privat) -->
+      <div class="border-t border-slate-800 my-4"></div>
+      <p class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold px-3 mb-2 flex items-center justify-between">
+        <span>Menu Admin</span>
+        <span class="text-[10px] bg-slate-800 text-amber-400 px-1.5 py-0.5 rounded border border-slate-700">Privat</span>
+      </p>
+      <nav class="flex flex-col space-y-1.5 text-sm">
+        <a href="admin.html" class="text-slate-300 hover:bg-slate-800 hover:text-white px-3 py-2.5 rounded-lg flex items-center gap-2.5 transition">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          Panel Admin
+        </a>
+      </nav>
+    </div>
+
+    <!-- Tombol Keluar -->
+    <div class="border-t border-slate-800 pt-3 text-sm">
+      <button type="button" onclick="logoutUser()" class="w-full text-left bg-red-700/90 hover:bg-red-600 text-white px-3 py-2.5 rounded-lg font-medium flex items-center gap-2.5 transition">
+        <span>🚪</span> Keluar
+      </button>
+    </div>
+  </aside>
+
+  <!-- Header Atas -->
+  <header id="app-header" class="bg-slate-900 dark:bg-slate-900/95 border-b border-slate-800 text-white px-4 sm:px-6 py-3.5 flex justify-between items-center shadow-md sticky top-0 z-30 transition-all duration-200">
     <div class="flex items-center space-x-3">
-      <span class="text-2xl">🔥</span>
-      <h1 class="font-bold text-lg">AgniVision — Detail Titik</h1>
-    </div>
-    <a href="index.html" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded text-sm">&larr; Kembali ke Peta</a>
-  </nav>
-
-  <main class="max-w-4xl mx-auto p-4 sm:p-6 space-y-6">
-    <!-- Ringkasan Skor & Metadata -->
-    <div class="bg-white p-6 rounded-xl shadow-sm space-y-4">
-      <div class="flex flex-wrap justify-between items-start gap-4 border-b pb-4">
-        <div>
-          <span id="badge-level" class="text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800">Memuat...</span>
-          <h2 id="title-wilayah" class="text-2xl font-bold mt-2">-</h2>
-          <p id="meta-satelit" class="text-xs text-slate-500 mt-1">-</p>
-        </div>
-        <div class="text-right">
-          <p class="text-xs text-slate-500 uppercase font-semibold">Skor Probabilitas Akhir</p>
-          <p id="skor-akhir" class="text-4xl font-extrabold text-slate-900">-</p>
-          <p id="skor-rincian" class="text-xs text-slate-500 mt-1">-</p>
-        </div>
-      </div>
-
-      <!-- 3 Faktor Utama SHAP (FR-07) -->
+      <button type="button" onclick="toggleSidebar()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 p-2 rounded-lg text-lg leading-none" aria-label="Buka/Tutup Menu">
+        ☰
+      </button>
       <div>
-        <h3 class="font-bold text-sm text-slate-700 mb-2">🧠 3 Faktor Utama Penentu Skor (Explainable AI / SHAP)</h3>
-        <div id="shap-list" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
-      </div>
-
-      <!-- Data Cuaca & Lahan (FR-16) -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-xs">
-        <div class="bg-slate-50 p-3 rounded-lg border">
-          <p class="text-slate-400">Jenis Tutupan Lahan</p>
-          <p id="info-lahan" class="font-bold text-sm mt-0.5">-</p>
-        </div>
-        <div class="bg-slate-50 p-3 rounded-lg border">
-          <p class="text-slate-400">Curah Hujan 7 Hari</p>
-          <p id="info-hujan" class="font-bold text-sm mt-0.5">-</p>
-        </div>
-        <div class="bg-slate-50 p-3 rounded-lg border">
-          <p class="text-slate-400">Suhu & Kelembapan</p>
-          <p id="info-suhu" class="font-bold text-sm mt-0.5">-</p>
-        </div>
-        <div class="bg-slate-50 p-3 rounded-lg border">
-          <p class="text-slate-400">Jarak Permukiman</p>
-          <p id="info-jarak" class="font-bold text-sm mt-0.5">-</p>
-        </div>
+        <h1 class="font-bold text-base sm:text-lg tracking-wide">Detail & Verifikasi Titik Panas</h1>
+        <p class="text-[11px] sm:text-xs text-slate-400">Penjelasan Explainable AI (SHAP), Bukti Warga & Cek Lapangan</p>
       </div>
     </div>
 
-    <!-- Bukti Laporan Foto Warga Terkait -->
-    <div class="bg-white p-6 rounded-xl shadow-sm">
-      <h3 class="font-bold text-base mb-3">📸 Laporan Foto Warga di Sekitar Titik</h3>
-      <div id="reports-container" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm text-slate-500">
-        Belum ada laporan foto warga untuk titik ini.
-      </div>
+    <div class="flex items-center gap-2">
+      <a href="index.html" class="hidden sm:inline-block bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition">
+        &larr; Kembali ke Peta
+      </a>
+      <button type="button" onclick="toggleTheme()" id="theme-toggle" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition">
+        🌙 Dark
+      </button>
     </div>
+  </header>
 
-    <!-- Form Hasil Cek Lapangan Petugas (S5 / FR-23, FR-24) -->
-    <div class="bg-white p-6 rounded-xl shadow-sm border-t-4 border-slate-900">
-      <h3 class="font-bold text-base mb-1">✅ Form Hasil Pengecekan Lapangan (Umpan Balik Model)</h3>
-      <p class="text-xs text-slate-500 mb-4">Hasil verifikasi petugas otomatis masuk ke dataset pelatihan ulang model AI.</p>
-      <form onsubmit="submitCheck(event)" class="space-y-4">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-xs font-semibold mb-1">Status Kebenaran di Lapangan</label>
-            <select id="check-hasil" class="w-full border rounded-lg p-2.5 text-sm bg-slate-50" required>
-              <option value="Benar api">🔥 Benar Api / Kebakaran Nyata</option>
-              <option value="Bukan api">❌ Bukan Api (Alarm Palsu / Pantulan Atap)</option>
-              <option value="Tidak bisa dicek">⚠️ Tidak Bisa Dicek (Akses Terputus)</option>
-            </select>
+  <!-- Konten Utama -->
+  <main id="app-main" class="p-4 sm:p-6 transition-all duration-200">
+    <div class="max-w-5xl mx-auto space-y-6">
+      <!-- Info Utama & Peta Mini -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="md:col-span-2 bg-white dark:bg-slate-900 border dark:border-slate-800 p-6 rounded-xl shadow-sm space-y-4 transition-colors">
+          <div class="flex justify-between items-start gap-3">
+            <div>
+              <span id="detail-badge" class="text-xs font-bold px-2.5 py-1 rounded border">Memuat...</span>
+              <h2 id="detail-wilayah" class="text-xl font-bold mt-2">-</h2>
+              <p id="detail-coord" class="text-xs text-slate-500 dark:text-slate-400">-</p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold">Skor Prioritas Akhir</p>
+              <p id="detail-skor" class="text-4xl font-black text-red-600 dark:text-red-500">0</p>
+              <p id="detail-boost" class="text-xs text-emerald-700 dark:text-emerald-400 font-semibold"></p>
+            </div>
           </div>
-          <div>
-            <label class="block text-xs font-semibold mb-1">Nama / Instansi Petugas</label>
-            <input type="text" id="check-petugas" value="Tim Manggala Agni / BPBD" class="w-full border rounded-lg p-2.5 text-sm" required />
+
+          <!-- Konteks Lingkungan & Satelit -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t dark:border-slate-800 text-xs">
+            <div class="bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-lg">
+              <p class="text-slate-400">Tutupan Lahan</p>
+              <p id="ctx-lahan" class="font-bold mt-0.5">-</p>
+            </div>
+            <div class="bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-lg">
+              <p class="text-slate-400">Hujan 7 Hari</p>
+              <p id="ctx-hujan" class="font-bold mt-0.5">-</p>
+            </div>
+            <div class="bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-lg">
+              <p class="text-slate-400">Suhu / Kelembapan</p>
+              <p id="ctx-cuaca" class="font-bold mt-0.5">-</p>
+            </div>
+            <div class="bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-lg">
+              <p class="text-slate-400">Jarak Permukiman</p>
+              <p id="ctx-jarak" class="font-bold mt-0.5">-</p>
+            </div>
           </div>
         </div>
-        <div>
-          <label class="block text-xs font-semibold mb-1">Catatan Lapangan</label>
-          <textarea id="check-catatan" rows="2" placeholder="Contoh: Ditemukan pembakaran lahan gambut seluas ±1 ha..." class="w-full border rounded-lg p-2.5 text-sm"></textarea>
+
+        <div class="bg-white dark:bg-slate-900 border dark:border-slate-800 p-3 rounded-xl shadow-sm transition-colors">
+          <div id="detail-map" class="rounded-lg"></div>
         </div>
-        <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white font-semibold px-5 py-2.5 rounded-lg text-sm">
-          Simpan Hasil Verifikasi
-        </button>
-      </form>
-      <div id="history-checks" class="mt-4 space-y-2 text-xs"></div>
+      </div>
+
+      <!-- Faktor Utama Penentu Skor (Explainable AI / SHAP) -->
+      <div class="bg-white dark:bg-slate-900 border dark:border-slate-800 p-6 rounded-xl shadow-sm transition-colors">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="font-bold text-base">🧠 Mengapa AI Memberi Skor Ini? (Faktor Utama SHAP)</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Faktor merah menaikkan potensi kebakaran, sedangkan faktor hijau membantu menekan risiko.</p>
+          </div>
+        </div>
+        <div id="shap-list" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- Bukti Laporan Warga & Form Cek Lapangan Petugas -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Bukti Laporan Warga -->
+        <div class="bg-white dark:bg-slate-900 border dark:border-slate-800 p-6 rounded-xl shadow-sm space-y-3 transition-colors">
+          <h3 class="font-bold text-base">📸 Laporan Foto Warga Terdekat</h3>
+          <div id="reports-list" class="space-y-3 text-xs">
+            <p class="text-slate-400">Belum ada laporan warga pada titik ini.</p>
+          </div>
+        </div>
+
+        <!-- Form Verifikasi Petugas -->
+        <div class="bg-white dark:bg-slate-900 border dark:border-slate-800 p-6 rounded-xl shadow-sm space-y-3 transition-colors">
+          <h3 class="font-bold text-base">✅ Input Hasil Cek Lapangan Petugas</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Hasil verifikasi Anda digunakan untuk melatih ulang (*retraining*) model XGBoost agar akurasi meningkat.</p>
+          <form onsubmit="submitFieldCheck(event)" class="space-y-3 text-sm">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Nama Petugas / Tim</label>
+              <input type="text" id="petugas_nama" placeholder="Misal: Regu Manggala Agni 02" required class="w-full border dark:border-slate-700 rounded-lg p-2 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Status Kebenaran di Lapangan</label>
+              <select id="status_lapangan" class="w-full border dark:border-slate-700 rounded-lg p-2 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+                <option value="Benar api">🔥 Benar Api (Terjadi Karhutla)</option>
+                <option value="Bukan api">❌ Bukan Api (Alarm Palsu / Pantulan Atap / Pabrik)</option>
+                <option value="Tidak bisa dicek">🚧 Tidak Bisa Dicek (Akses Terputus)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Catatan Lapangan</label>
+              <textarea id="catatan_lapangan" rows="2" placeholder="Tulis kondisi vegetasi, luas perkiraan, atau kendala akses..." class="w-full border dark:border-slate-700 rounded-lg p-2 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100"></textarea>
+            </div>
+            <button type="submit" class="w-full bg-slate-900 dark:bg-amber-600 hover:bg-slate-800 dark:hover:bg-amber-500 text-white font-semibold py-2.5 rounded-lg transition">
+              Simpan Verifikasi Lapangan
+            </button>
+          </form>
+          <div id="history-checks" class="pt-2 border-t dark:border-slate-800 text-xs space-y-1.5"></div>
+        </div>
+      </div>
     </div>
   </main>
 
   <script>
+    // Alamat backend. Kosong = backend satu alamat dengan halaman ini (mode lokal).
+    // Saat frontend dan backend dipisah (misalnya backend di Render), isi dengan
+    // alamat backend, contoh: 'https://nama-anda.onrender.com'
+    const API_BASE = '';
+
+    function applyTheme(isDark) {
+      const btn = document.getElementById('theme-toggle');
+      if (isDark) {
+        document.documentElement.classList.add('dark');
+        if (btn) btn.innerText = '☀️ Light';
+      } else {
+        document.documentElement.classList.remove('dark');
+        if (btn) btn.innerText = '🌙 Dark';
+      }
+    }
+
+    function toggleTheme() {
+      const isDark = !document.documentElement.classList.contains('dark');
+      localStorage.setItem('hv_theme', isDark ? 'dark' : 'light');
+      applyTheme(isDark);
+    }
+
+    applyTheme(localStorage.getItem('hv_theme') === 'dark');
+
     const params = new URLSearchParams(window.location.search);
-    const hotspotId = params.get('id');
+    const hotspotId = params.get('id') || 1;
+    let detailMap;
+
+    // Membuat tag foto laporan. Aman bila laporan tidak punya foto atau file hilang.
+    function fotoLaporanHtml(r) {
+      const path = r.foto_url || r.path_foto;
+      if (!path) {
+        return '<div class="w-20 h-20 shrink-0 flex items-center justify-center text-center text-[10px] text-slate-400 rounded border dark:border-slate-700 bg-slate-100 dark:bg-slate-800">Tidak ada foto</div>';
+      }
+      const src = /^https?:\/\//.test(path)
+        ? path
+        : API_BASE + (path.startsWith('/') ? path : '/' + path);
+      return `<img src="${src}" alt="Foto laporan ${r.kode_laporan}" class="w-20 h-20 object-cover rounded border dark:border-slate-700 shrink-0" onerror="this.outerHTML='<div class=&quot;w-20 h-20 shrink-0 flex items-center justify-center text-center text-[10px] text-slate-400 rounded border dark:border-slate-700 bg-slate-100 dark:bg-slate-800&quot;>Foto tidak tersedia</div>'" />`;
+    }
 
     async function loadDetail() {
-      if (!hotspotId) return;
-      const res = await fetch(`/api/hotspots/${hotspotId}`);
+      const res = await fetch(`${API_BASE}/api/hotspots/${hotspotId}`);
+      if (!res.ok) {
+        alert('Titik panas tidak ditemukan.');
+        return;
+      }
       const data = await res.json();
       const hs = data.hotspot;
 
-      document.getElementById('badge-level').innerText = hs.level;
-      document.getElementById('title-wilayah').innerText = `${hs.wilayah} (#${hs.id})`;
-      document.getElementById('meta-satelit').innerText = `Satelit: ${hs.satelit} • Koordinat: ${hs.lat}, ${hs.lon} • Waktu: ${hs.waktu_akuisisi}`;
-      document.getElementById('skor-akhir').innerText = `${hs.skor_akhir}/100`;
-      document.getElementById('skor-rincian').innerText = `Skor Dasar AI: ${hs.skor_dasar} + Boost Warga: ${hs.skor_boost}`;
+      const badgeEl = document.getElementById('detail-badge');
+      badgeEl.innerText = hs.level;
+      if (hs.level === 'Kemungkinan besar api') {
+        badgeEl.className = 'text-xs font-bold px-2.5 py-1 rounded border bg-red-100 dark:bg-red-950/80 text-red-700 dark:text-red-300 border-red-300 dark:border-red-800';
+      } else if (hs.level === 'Perlu dicek') {
+        badgeEl.className = 'text-xs font-bold px-2.5 py-1 rounded border bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800';
+      } else {
+        badgeEl.className = 'text-xs font-bold px-2.5 py-1 rounded border bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800';
+      }
 
-      document.getElementById('info-lahan').innerText = hs.jenis_lahan;
-      document.getElementById('info-hujan').innerText = `${hs.curah_hujan_7h} mm`;
-      document.getElementById('info-suhu').innerText = `${hs.suhu}°C / ${hs.kelembapan}%`;
-      document.getElementById('info-jarak').innerText = `${hs.jarak_permukiman_km} km`;
+      document.getElementById('detail-wilayah').innerText = `${hs.wilayah} (#${hs.id})`;
+      document.getElementById('detail-coord').innerText = `Satelit: ${hs.satelit} • Koordinat: ${hs.lat}, ${hs.lon} • Waktu: ${hs.waktu_akuisisi} • FRP: ${hs.frp} MW`;
+      document.getElementById('detail-skor').innerText = `${hs.skor_akhir}/100`;
+
+      // Backend mengirim skor_boost (bukan boost_laporan)
+      const boost = hs.skor_boost ?? hs.boost_laporan ?? 0;
+      if (boost > 0) {
+        document.getElementById('detail-boost').innerText = `(Skor AI: ${hs.skor_dasar} + Boost Warga: +${boost})`;
+      } else {
+        document.getElementById('detail-boost').innerText = `(Skor Dasar Model AI)`;
+      }
+
+      document.getElementById('ctx-lahan').innerText = hs.jenis_lahan;
+      document.getElementById('ctx-hujan').innerText = `${hs.curah_hujan_7h} mm`;
+      document.getElementById('ctx-cuaca').innerText = `${hs.suhu}°C / ${hs.kelembapan}%`;
+      document.getElementById('ctx-jarak').innerText = `${hs.jarak_permukiman_km} km`;
+
+      if (!detailMap) {
+        detailMap = L.map('detail-map').setView([hs.lat, hs.lon], 10);
+        L.tileLayer('https://mt1.google.com/vt/lyrs=m&hl=id&x={x}&y={y}&z={z}', {
+          attribution: '&copy; Google Maps (Bahasa Indonesia)'
+        }).addTo(detailMap);
+        L.marker([hs.lat, hs.lon]).addTo(detailMap);
+      }
 
       const faktorList = JSON.parse(hs.faktor_utama || '[]');
       const shapEl = document.getElementById('shap-list');
-      shapEl.innerHTML = faktorList.map(f => `
-        <div class="bg-amber-50 border border-amber-200 p-3 rounded-lg">
-          <p class="font-bold text-xs text-slate-800">${f.faktor}</p>
-          <p class="text-xs text-slate-600 mt-0.5">Nilai: <b>${f.nilai_fitur}</b></p>
-          <p class="text-[11px] text-amber-800 font-medium mt-1">${f.dampak}</p>
-        </div>
-      `).join('');
+      shapEl.innerHTML = faktorList.map(f => {
+        const dampakText = String(f.dampak || '').toLowerCase();
+        const isMenurunkan = dampakText.includes('menurunkan') || dampakText.includes('menekan') || dampakText.includes('aman') || dampakText.includes('-');
 
-      if (data.reports.length > 0) {
-        document.getElementById('reports-container').innerHTML = data.reports.map(r => `
-          <div class="border rounded-lg p-3 space-y-2 text-slate-800">
-            <img src="${r.foto_url}" class="w-full h-40 object-cover rounded" />
-            <div class="flex justify-between text-xs">
-              <span class="font-bold">${r.kode_laporan}</span>
-              <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-semibold">AI: ${r.label_ai.toUpperCase()} (${Math.round(r.keyakinan_ai*100)}%)</span>
+        const cardStyle = isMenurunkan
+          ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/70'
+          : 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800/70';
+
+        const badgeStyle = isMenurunkan
+          ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-900/60'
+          : 'text-red-700 dark:text-red-300 bg-red-100/80 dark:bg-red-900/60';
+
+        const ikonArah = isMenurunkan ? '🔻' : '🔺';
+
+        return `
+          <div class="${cardStyle} border p-3.5 rounded-lg space-y-1.5 transition-colors">
+            <div class="flex items-start justify-between gap-2">
+              <p class="font-bold text-xs text-slate-800 dark:text-slate-100 leading-snug">${f.faktor}</p>
             </div>
-            <p class="text-xs text-slate-600">${r.catatan || 'Tidak ada catatan tambahan.'}</p>
+            <p class="text-xs text-slate-600 dark:text-slate-300">Kondisi Terukur: <b>${f.nilai_fitur}</b></p>
+            <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded ${badgeStyle}">
+              ${ikonArah} ${f.dampak}
+            </span>
+          </div>
+        `;
+      }).join('');
+
+      const repEl = document.getElementById('reports-list');
+      if (data.reports.length > 0) {
+        repEl.innerHTML = data.reports.map(r => `
+          <div class="border dark:border-slate-800 rounded-lg p-3 flex space-x-3 bg-slate-50 dark:bg-slate-800/50">
+            ${fotoLaporanHtml(r)}
+            <div class="space-y-1">
+              <p class="font-bold">${r.kode_laporan} — ${r.valid ? '✅ Valid (' + r.label_ai + ')' : '⚠️ Ditolak (' + r.alasan_tidak_valid + ')'}</p>
+              <p class="text-slate-600 dark:text-slate-300">Keyakinan AI Vision: <b>${Math.round(r.keyakinan_ai * 100)}%</b></p>
+              <p class="text-slate-500 dark:text-slate-400">Catatan: ${r.catatan || '-'}</p>
+            </div>
           </div>
         `).join('');
       }
 
+      const histEl = document.getElementById('history-checks');
       if (data.field_checks.length > 0) {
-        document.getElementById('history-checks').innerHTML = '<p class="font-bold text-slate-700">Riwayat Pengecekan:</p>' +
-          data.field_checks.map(c => `<div class="p-2 bg-slate-100 rounded"><b>[${c.hasil}]</b> oleh ${c.petugas} (${c.waktu}) — ${c.catatan}</div>`).join('');
+        histEl.innerHTML = '<p class="font-bold text-slate-600 dark:text-slate-300">Riwayat Cek Lapangan:</p>' + data.field_checks.map(c => `
+          <div class="bg-slate-50 dark:bg-slate-800/70 p-2 rounded border dark:border-slate-700">
+            <b>${c.status_lapangan}</b> oleh ${c.petugas_nama} (${c.waktu}) — <i>${c.catatan || 'tanpa catatan'}</i>
+          </div>
+        `).join('');
       }
     }
 
-    async function submitCheck(e) {
+    async function submitFieldCheck(e) {
       e.preventDefault();
       const payload = {
-        hotspot_id: parseInt(hotspotId),
-        hasil: document.getElementById('check-hasil').value,
-        petugas: document.getElementById('check-petugas').value,
-        catatan: document.getElementById('check-catatan').value
+        hotspot_id: parseInt(hotspotId, 10),
+        petugas: document.getElementById('petugas_nama').value,
+        hasil: document.getElementById('status_lapangan').value,
+        catatan: document.getElementById('catatan_lapangan').value
       };
-      const res = await fetch('/api/field-checks', {
+      const res = await fetch(`${API_BASE}/api/field-checks`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      const out = await res.json();
-      alert(out.message);
-      loadDetail();
+      if (res.ok) {
+        alert('Status verifikasi lapangan berhasil disimpan!');
+        document.getElementById('catatan_lapangan').value = '';
+        loadDetail();
+      }
     }
 
     loadDetail();

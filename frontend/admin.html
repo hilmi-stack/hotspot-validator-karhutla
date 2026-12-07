@@ -4,10 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Panel Admin — AgniVision</title>
+  <link rel="icon" type="image/svg+xml" href="logo-icon.svg" />
   <script src="auth.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class'
+    }
+  </script>
 </head>
-<body class="bg-slate-100 text-slate-800 font-sans">
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans transition-colors duration-200">
   <script>
     if (!localStorage.getItem('hv_token')) {
       window.location.href = 'login.html';
@@ -19,120 +25,321 @@
       localStorage.removeItem('hv_user_role');
       window.location.href = 'login.html';
     }
+
+    let sidebarOpen = window.innerWidth >= 768;
+
+    function renderSidebar() {
+      const sidebar = document.getElementById('app-sidebar');
+      const overlay = document.getElementById('sidebar-overlay');
+      const header = document.getElementById('app-header');
+      const main = document.getElementById('app-main');
+      const isDesktop = window.innerWidth >= 768;
+
+      if (!sidebar) return;
+
+      if (sidebarOpen) {
+        sidebar.style.transform = 'translateX(0)';
+        if (isDesktop) {
+          if (overlay) overlay.classList.add('hidden');
+          if (header) header.style.paddingLeft = '17.5rem';
+          if (main) main.style.marginLeft = '16rem';
+        } else {
+          if (overlay) overlay.classList.remove('hidden');
+          if (header) header.style.paddingLeft = '';
+          if (main) main.style.marginLeft = '';
+        }
+      } else {
+        sidebar.style.transform = 'translateX(-100%)';
+        if (overlay) overlay.classList.add('hidden');
+        if (header) header.style.paddingLeft = '';
+        if (main) main.style.marginLeft = '';
+      }
+    }
+
+    function toggleSidebar() {
+      sidebarOpen = !sidebarOpen;
+      renderSidebar();
+    }
+
+    window.addEventListener('DOMContentLoaded', renderSidebar);
+    window.addEventListener('resize', renderSidebar);
   </script>
 
-  <nav class="bg-slate-900 text-white px-6 py-4 flex flex-wrap justify-between items-center shadow-md">
-    <div class="flex items-center space-x-3">
-      <span class="text-2xl">⚙️</span>
-      <div>
-        <h1 class="font-bold text-lg tracking-wide">Panel Admin & Pengaturan AI</h1>
-        <p class="text-xs text-slate-400">Konfigurasi Ambang Skor, Notifikasi Telegram & Retraining Model</p>
-      </div>
-    </div>
-    <div class="flex space-x-3 mt-2 sm:mt-0 text-sm">
-      <a href="index.html" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded">Dasbor Peta</a>
-      <a href="lapor.html" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded">Form Lapor Warga</a>
-      <a href="admin.html" class="bg-amber-600 px-3 py-1.5 rounded font-medium">Panel Admin</a>
-      <button onclick="logoutUser()" class="bg-red-700 hover:bg-red-600 px-3 py-1.5 rounded font-medium">Keluar</button>
-    </div>
-  </nav>
+  <!-- Overlay gelap saat sidebar dibuka di HP -->
+  <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/60 z-40 hidden"></div>
 
-  <main class="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div class="bg-white p-6 rounded-xl shadow-sm space-y-4">
-        <h2 class="font-bold text-base border-b pb-2">🎛️ Pengaturan Ambang Klasifikasi & Validasi</h2>
-        <form onsubmit="saveSettings(event)" class="space-y-3 text-sm">
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Ambang Kemungkinan Besar Api</label>
-              <input type="number" step="0.1" id="ambang_tinggi" value="70" required class="w-full border rounded-lg p-2" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Ambang Perlu Dicek</label>
-              <input type="number" step="0.1" id="ambang_sedang" value="40" required class="w-full border rounded-lg p-2" />
-            </div>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Radius Cocok Laporan (km)</label>
-              <input type="number" step="0.5" id="radius_validasi_km" value="10" required class="w-full border rounded-lg p-2" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Poin Boost Laporan Warga</label>
-              <input type="number" step="1" id="nilai_boost" value="15" required class="w-full border rounded-lg p-2" />
-            </div>
-          </div>
-          <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white font-semibold px-4 py-2 rounded-lg text-xs">
-            💾 Simpan Pengaturan
-          </button>
-        </form>
-
-        <div class="pt-4 border-t flex items-center justify-between">
+  <!-- Sidebar Kiri -->
+  <aside id="app-sidebar" class="fixed top-0 left-0 h-full w-64 bg-slate-900 border-r border-slate-800 text-white z-50 transition-transform duration-200 ease-in-out flex flex-col justify-between p-4 shadow-2xl">
+    <div>
+      <!-- Kepala Sidebar -->
+      <div class="flex items-center border-b border-slate-800 pb-4 mb-4">
+        <div class="flex items-center space-x-3">
+          <img src="logo-icon.svg" alt="AgniVision" class="h-8 w-auto" />
           <div>
-            <p class="text-xs text-slate-500">Versi Model XGBoost Aktif (<span id="total-checks">0</span> cek lapangan):</p>
-            <p id="versi-model" class="font-bold text-sm text-emerald-700">xgb_hotspot_v1</p>
+            <span class="font-bold text-base tracking-wide block leading-tight">AgniVision</span>
+            <span class="text-[11px] text-slate-400">Karhutla AI Monitor</span>
           </div>
-          <button onclick="triggerRetrain()" class="bg-blue-700 hover:bg-blue-600 text-white font-semibold px-4 py-2 rounded-lg text-xs">
-            🔄 Picu Retraining Model Sekarang
-          </button>
         </div>
       </div>
 
-      <div class="bg-white p-6 rounded-xl shadow-sm space-y-4">
-        <h2 class="font-bold text-base border-b pb-2">📲 Penerima Peringatan Telegram</h2>
-        <form onsubmit="addSubscriber(event)" class="space-y-3 text-sm">
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <input type="text" id="sub_nama" placeholder="Nama / Instansi" required class="border rounded-lg p-2 text-xs" />
-            <input type="text" id="sub_chat_id" placeholder="Telegram Chat ID" required class="border rounded-lg p-2 text-xs" />
-            <input type="text" id="sub_wilayah" placeholder="Wilayah (atau SEMUA)" value="SEMUA" required class="border rounded-lg p-2 text-xs" />
-          </div>
-          <button type="submit" class="bg-emerald-700 hover:bg-emerald-600 text-white font-semibold px-4 py-2 rounded-lg text-xs">
-            ➕ Daftarkan Penerima Alert
-          </button>
-        </form>
+      <!-- Menu Navigasi (Publik / Petugas Lapangan) -->
+      <p class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold px-3 mb-2">Menu Navigasi</p>
+      <nav class="flex flex-col space-y-1.5 text-sm">
+        <a href="index.html" class="text-slate-300 hover:bg-slate-800 hover:text-white px-3 py-2.5 rounded-lg flex items-center gap-2.5 transition">
+          <span>🗺️</span> Dasbor Peta
+        </a>
+        <a href="index.html?view=lapor" class="text-slate-300 hover:bg-slate-800 hover:text-white px-3 py-2.5 rounded-lg flex items-center gap-2.5 transition">
+          <span>📸</span> Form Lapor Warga
+        </a>
+      </nav>
 
+      <!-- Pemisah & Menu Admin (Privat) -->
+      <div class="border-t border-slate-800 my-4"></div>
+      <p class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold px-3 mb-2 flex items-center justify-between">
+        <span>Menu Admin</span>
+        <span class="text-[10px] bg-slate-800 text-amber-400 px-1.5 py-0.5 rounded border border-slate-700">Privat</span>
+      </p>
+      <nav class="flex flex-col space-y-1.5 text-sm">
+        <a href="admin.html" class="bg-amber-600 text-white px-3 py-2.5 rounded-lg font-medium flex items-center gap-2.5 shadow-sm">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          Panel Admin
+        </a>
+      </nav>
+    </div>
+
+    <!-- Tombol Keluar -->
+    <div class="border-t border-slate-800 pt-3 text-sm">
+      <button type="button" onclick="logoutUser()" class="w-full text-left bg-red-700/90 hover:bg-red-600 text-white px-3 py-2.5 rounded-lg font-medium flex items-center gap-2.5 transition">
+        <span>🚪</span> Keluar
+      </button>
+    </div>
+  </aside>
+
+  <!-- Header Atas -->
+  <header id="app-header" class="bg-slate-900 dark:bg-slate-900/95 border-b border-slate-800 text-white px-4 sm:px-6 py-3.5 flex justify-between items-center shadow-md sticky top-0 z-30 transition-all duration-200">
+    <div class="flex items-center space-x-3">
+      <button type="button" onclick="toggleSidebar()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 p-2 rounded-lg text-lg leading-none" aria-label="Buka/Tutup Menu">
+        ☰
+      </button>
+      <div>
+        <h1 class="font-bold text-base sm:text-lg tracking-wide">Panel Admin & Pengaturan AI</h1>
+        <p class="text-[11px] sm:text-xs text-slate-400">Konfigurasi Ambang Skor, Notifikasi Telegram & Retraining Model</p>
+      </div>
+    </div>
+
+    <div class="flex items-center">
+      <button type="button" onclick="toggleTheme()" id="theme-toggle" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition">
+        🌙 Dark
+      </button>
+    </div>
+  </header>
+
+  <!-- Konten Utama -->
+  <main id="app-main" class="p-4 sm:p-6 transition-all duration-200">
+    <div class="max-w-6xl mx-auto space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Pengaturan Ambang & Retraining -->
+        <div class="bg-white dark:bg-slate-900 border dark:border-slate-800 p-6 rounded-xl shadow-sm space-y-4 transition-colors">
+          <h2 class="font-bold text-base border-b dark:border-slate-800 pb-2">🎛️ Pengaturan Ambang Klasifikasi & Validasi</h2>
+          <form onsubmit="saveSettings(event)" class="space-y-3 text-sm">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Ambang Kemungkinan Besar Api</label>
+                <input type="number" step="0.1" id="ambang_tinggi" value="70" required class="w-full border dark:border-slate-700 rounded-lg p-2 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Ambang Perlu Dicek</label>
+                <input type="number" step="0.1" id="ambang_sedang" value="40" required class="w-full border dark:border-slate-700 rounded-lg p-2 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Radius Cocok Laporan (km)</label>
+                <input type="number" step="0.5" id="radius_validasi_km" value="10" required class="w-full border dark:border-slate-700 rounded-lg p-2 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Poin Boost Laporan Warga</label>
+                <input type="number" step="1" id="nilai_boost" value="15" required class="w-full border dark:border-slate-700 rounded-lg p-2 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+              </div>
+            </div>
+            <button type="submit" class="bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white font-semibold px-4 py-2 rounded-lg text-xs transition">
+              💾 Simpan Pengaturan
+            </button>
+          </form>
+
+          <div class="pt-4 border-t dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Versi Model XGBoost Aktif (<span id="total-checks">0</span> cek lapangan):</p>
+              <p id="versi-model" class="font-bold text-sm text-emerald-700 dark:text-emerald-400">xgb_hotspot_v1</p>
+            </div>
+            <button type="button" onclick="triggerRetrain(this)" class="bg-blue-700 hover:bg-blue-600 text-white font-semibold px-4 py-2 rounded-lg text-xs transition">
+              🔄 Picu Retraining Model Sekarang
+            </button>
+          </div>
+        </div>
+
+        <!-- Penerima Peringatan Telegram -->
+        <div class="bg-white dark:bg-slate-900 border dark:border-slate-800 p-6 rounded-xl shadow-sm space-y-4 transition-colors">
+          <div class="flex justify-between items-center border-b dark:border-slate-800 pb-2">
+            <h2 class="font-bold text-base">📲 Penerima Peringatan Telegram</h2>
+            <span class="text-[11px] text-slate-400 flex items-center gap-1">
+              <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              Chat ID disensor
+            </span>
+          </div>
+
+          <form onsubmit="addSubscriber(event)" class="space-y-3 text-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input type="text" id="sub_nama" placeholder="Nama / Instansi" required class="border dark:border-slate-700 rounded-lg p-2 text-xs bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+              <div class="relative flex items-center">
+                <input type="password" id="sub_chat_id" placeholder="Telegram Chat ID" required class="w-full border dark:border-slate-700 rounded-lg p-2 pr-8 text-xs bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+                <button type="button" id="btn-toggle-input-cid" onclick="toggleInputChatId()" title="Tampilkan Chat ID" class="absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition">
+                  <!-- SVG Eye Open (default saat input tersembunyi) -->
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                  </svg>
+                </button>
+              </div>
+              <input type="text" id="sub_wilayah" placeholder="Wilayah (atau SEMUA)" value="SEMUA" required class="border dark:border-slate-700 rounded-lg p-2 text-xs bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+            </div>
+            <button type="submit" class="bg-emerald-700 hover:bg-emerald-600 text-white font-semibold px-4 py-2 rounded-lg text-xs transition">
+              ➕ Daftarkan Penerima Alert
+            </button>
+          </form>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-100 dark:bg-slate-800 border-b dark:border-slate-700">
+                  <th class="p-2">Nama</th>
+                  <th class="p-2">Chat ID</th>
+                  <th class="p-2">Wilayah</th>
+                  <th class="p-2 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="sub-list">
+                <tr><td colspan="4" class="p-2 text-slate-400">Memuat daftar penerima...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Log Eksekusi Pipeline -->
+      <div class="bg-white dark:bg-slate-900 border dark:border-slate-800 p-6 rounded-xl shadow-sm space-y-3 transition-colors">
+        <div class="flex justify-between items-center">
+          <h2 class="font-bold text-base">📜 Log Eksekusi Pipeline & Retraining</h2>
+          <button type="button" onclick="loadAdminData()" class="text-xs text-blue-600 dark:text-blue-400 hover:underline">↻ Muat Ulang Log</button>
+        </div>
         <div class="overflow-x-auto">
           <table class="w-full text-xs text-left border-collapse">
             <thead>
-              <tr class="bg-slate-100 border-b">
-                <th class="p-2">Nama</th>
-                <th class="p-2">Chat ID</th>
-                <th class="p-2">Wilayah</th>
+              <tr class="bg-slate-100 dark:bg-slate-800 border-b dark:border-slate-700">
+                <th class="p-2">Waktu</th>
+                <th class="p-2">Nama Job</th>
+                <th class="p-2">Status</th>
+                <th class="p-2">Jumlah Data</th>
+                <th class="p-2">Keterangan</th>
               </tr>
             </thead>
-            <tbody id="sub-list">
-              <tr><td colspan="3" class="p-2 text-slate-400">Memuat daftar penerima...</td></tr>
+            <tbody id="log-list">
+              <tr><td colspan="5" class="p-2 text-slate-400">Memuat log sistem...</td></tr>
             </tbody>
           </table>
         </div>
       </div>
     </div>
-
-    <div class="bg-white p-6 rounded-xl shadow-sm space-y-3">
-      <div class="flex justify-between items-center">
-        <h2 class="font-bold text-base">📜 Log Eksekusi Pipeline & Retraining</h2>
-        <button onclick="loadAdminData()" class="text-xs text-blue-600 hover:underline">↻ Muat Ulang Log</button>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-xs text-left border-collapse">
-          <thead>
-            <tr class="bg-slate-100 border-b">
-              <th class="p-2">Waktu</th>
-              <th class="p-2">Nama Job</th>
-              <th class="p-2">Status</th>
-              <th class="p-2">Jumlah Data</th>
-              <th class="p-2">Keterangan</th>
-            </tr>
-          </thead>
-          <tbody id="log-list">
-            <tr><td colspan="5" class="p-2 text-slate-400">Memuat log sistem...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
   </main>
 
   <script>
+    const SVG_EYE_OPEN = `
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+      </svg>`;
+
+    const SVG_EYE_OFF = `
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+      </svg>`;
+
+    function applyTheme(isDark) {
+      const btn = document.getElementById('theme-toggle');
+      if (isDark) {
+        document.documentElement.classList.add('dark');
+        if (btn) btn.innerText = '☀️ Light';
+      } else {
+        document.documentElement.classList.remove('dark');
+        if (btn) btn.innerText = '🌙 Dark';
+      }
+    }
+
+    function toggleTheme() {
+      const isDark = !document.documentElement.classList.contains('dark');
+      localStorage.setItem('hv_theme', isDark ? 'dark' : 'light');
+      applyTheme(isDark);
+    }
+
+    applyTheme(localStorage.getItem('hv_theme') === 'dark');
+
+    function maskChatId(raw) {
+      const s = String(raw ?? '');
+      if (s.length <= 4) return '••••';
+      return s.slice(0, 2) + '•'.repeat(Math.max(4, s.length - 4)) + s.slice(-2);
+    }
+
+    function toggleRowChatId(id) {
+      const span = document.getElementById(`cid-text-${id}`);
+      const btn = document.getElementById(`cid-btn-${id}`);
+      if (!span || !btn) return;
+      const isMasked = span.dataset.masked === 'true';
+      if (isMasked) {
+        span.innerText = span.dataset.raw;
+        span.dataset.masked = 'false';
+        btn.innerHTML = SVG_EYE_OFF;
+        btn.title = 'Sembunyikan Chat ID';
+      } else {
+        span.innerText = maskChatId(span.dataset.raw);
+        span.dataset.masked = 'true';
+        btn.innerHTML = SVG_EYE_OPEN;
+        btn.title = 'Tampilkan Chat ID';
+      }
+    }
+
+    function toggleInputChatId() {
+      const inp = document.getElementById('sub_chat_id');
+      const btn = document.getElementById('btn-toggle-input-cid');
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        btn.innerHTML = SVG_EYE_OFF;
+        btn.title = 'Sembunyikan Chat ID';
+      } else {
+        inp.type = 'password';
+        btn.innerHTML = SVG_EYE_OPEN;
+        btn.title = 'Tampilkan Chat ID';
+      }
+    }
+
+    async function deleteSubscriber(id, nama) {
+      if (!confirm(`Hapus "${nama}" dari daftar penerima alert Telegram?`)) return;
+      try {
+        const res = await fetch(`/api/telegram/subscribe/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+          loadAdminData();
+        } else {
+          alert('Gagal menghapus penerima. Pastikan endpoint DELETE sudah ditambahkan di backend.');
+        }
+      } catch (e) {
+        alert('Terjadi kesalahan jaringan saat menghapus data.');
+      }
+    }
+
     async function loadAdminData() {
       const res = await fetch('/api/admin/overview');
       if (!res.ok) return;
@@ -147,19 +354,37 @@
 
       const subEl = document.getElementById('sub-list');
       subEl.innerHTML = data.subscriptions.length === 0
-        ? '<tr><td colspan="3" class="p-2 text-slate-400">Belum ada penerima terdaftar.</td></tr>'
-        : data.subscriptions.map(s => `<tr class="border-b"><td class="p-2 font-medium">${s.nama}</td><td class="p-2">${s.chat_id}</td><td class="p-2">${s.wilayah}</td></tr>`).join('');
+        ? '<tr><td colspan="4" class="p-2 text-slate-400">Belum ada penerima terdaftar.</td></tr>'
+        : data.subscriptions.map(s => `
+            <tr class="border-b dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+              <td class="p-2 font-medium">${s.nama}</td>
+              <td class="p-2 font-mono">
+                <div class="flex items-center gap-1.5">
+                  <span id="cid-text-${s.id}" data-raw="${s.chat_id}" data-masked="true">${maskChatId(s.chat_id)}</span>
+                  <button type="button" id="cid-btn-${s.id}" onclick="toggleRowChatId(${s.id})" title="Tampilkan Chat ID" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition">
+                    ${SVG_EYE_OPEN}
+                  </button>
+                </div>
+              </td>
+              <td class="p-2">${s.wilayah}</td>
+              <td class="p-2 text-right">
+                <button type="button" onclick="deleteSubscriber(${s.id}, '${String(s.nama).replace(/'/g, "\\'")}')" title="Hapus Penerima" class="text-red-600 hover:text-red-500 dark:text-red-400 font-semibold px-2 py-0.5 rounded hover:bg-red-50 dark:hover:bg-red-950/60 transition">
+                  Hapus
+                </button>
+              </td>
+            </tr>
+          `).join('');
 
       const logEl = document.getElementById('log-list');
       logEl.innerHTML = data.logs.length === 0
         ? '<tr><td colspan="5" class="p-2 text-slate-400">Belum ada riwayat eksekusi.</td></tr>'
         : data.logs.map(l => `
-            <tr class="border-b">
-              <td class="p-2 text-slate-500">${l.waktu}</td>
+            <tr class="border-b dark:border-slate-800">
+              <td class="p-2 text-slate-500 dark:text-slate-400">${l.waktu}</td>
               <td class="p-2 font-semibold">${l.nama_job}</td>
-              <td class="p-2"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">${l.status}</span></td>
+              <td class="p-2"><span class="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 font-bold">${l.status}</span></td>
               <td class="p-2">${l.jumlah_data}</td>
-              <td class="p-2 text-slate-600">${l.pesan}</td>
+              <td class="p-2 text-slate-600 dark:text-slate-300">${l.pesan}</td>
             </tr>
           `).join('');
     }
@@ -197,12 +422,20 @@
       }
     }
 
-    async function triggerRetrain() {
-      const res = await fetch('/api/admin/retrain', { method: 'POST' });
-      if (res.ok) {
-        const data = await res.json();
-        alert(`Retraining selesai! Versi aktif sekarang: ${data.versi_baru}`);
-        loadAdminData();
+    async function triggerRetrain(btn) {
+      const teksAwal = btn.innerText;
+      btn.disabled = true;
+      btn.innerText = '⏳ Melatih ulang model...';
+      try {
+        const res = await fetch('/api/admin/retrain', { method: 'POST' });
+        if (res.ok) {
+          const data = await res.json();
+          alert(`Retraining selesai! Versi aktif sekarang: ${data.versi_baru}`);
+          loadAdminData();
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerText = teksAwal;
       }
     }
 

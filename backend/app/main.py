@@ -51,6 +51,7 @@ def require_admin(user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=403, detail="Hanya admin yang boleh mengakses ini")
     return user
 
+
 def _md(teks) -> str:
     """Amankan karakter khusus Markdown Telegram."""
     teks = str(teks)
@@ -61,6 +62,7 @@ def _md(teks) -> str:
 
 def send_telegram_alert(hotspot_dict: dict, conn):
     if not TELEGRAM_BOT_TOKEN or "masukkan_" in TELEGRAM_BOT_TOKEN:
+        print("[TELEGRAM] Token belum terisi di .env, pesan tidak dikirim")
         return
     subs = conn.execute("SELECT chat_id FROM subscriptions WHERE aktif = 1").fetchall()
     if not subs:
@@ -90,6 +92,7 @@ def send_telegram_alert(hotspot_dict: dict, conn):
                 print(f"[TELEGRAM] Gagal ({res.status_code}): {res.text[:200]}")
         except Exception as e:
             print(f"[TELEGRAM] Error kirim: {type(e).__name__}")
+
 
 def run_ingestion_pipeline(use_simulation: bool = False):
     conn = get_connection()
@@ -125,6 +128,7 @@ def run_ingestion_pipeline(use_simulation: bool = False):
             skor, level, faktor_json = predict_hotspot_score(
                 feat, setting["ambang_tinggi"], setting["ambang_sedang"]
             )
+            print(f"[INGEST] skor={skor} level={level} (ambang tinggi={setting['ambang_tinggi']})")
             jenis_lahan = "Gambut" if is_gambut else "Hutan/Semak"
             cur = conn.execute("""
                 INSERT INTO hotspots (
@@ -164,6 +168,7 @@ def run_ingestion_pipeline(use_simulation: bool = False):
     finally:
         conn.close()
 
+
 @app.on_event("startup")
 def startup_event():
     init_db()
@@ -177,6 +182,7 @@ def startup_event():
     # Tarik data otomatis setiap 10 menit (untuk demo bisa diganti seconds=30, use_simulation=True)
     scheduler.add_job(run_ingestion_pipeline, "interval", minutes=10, kwargs={"use_simulation": False})
     scheduler.start()
+
 
 @app.get("/api/hotspots", dependencies=[Depends(get_current_user)])
 def get_hotspots(level: Optional[str] = None):
@@ -192,6 +198,7 @@ def get_hotspots(level: Optional[str] = None):
         ).fetchall()
     conn.close()
     return [dict(r) for r in rows]
+
 
 @app.get("/api/hotspots/{hotspot_id}", dependencies=[Depends(get_current_user)])
 def get_hotspot_detail(hotspot_id: int):
@@ -209,10 +216,12 @@ def get_hotspot_detail(hotspot_id: int):
         "field_checks": [dict(c) for c in checks]
     }
 
+
 @app.post("/api/ingest/trigger", dependencies=[Depends(get_current_user)])
 def trigger_ingest(simulasi: bool = True):
     added = run_ingestion_pipeline(use_simulation=simulasi)
     return {"status": "ok", "titik_baru": added}
+
 
 @app.post("/api/reports")
 async def create_report(
@@ -270,7 +279,11 @@ async def create_report(
             conn.commit()
     elif valid == 1:
         faktor_json = json.dumps([
-            {"faktor": f"Foto Warga ({label_ai.upper()})", "nilai_fitur": f"{conf_ai*100:.0f}%", "dampak": f"+{setting['nilai_boost']}"}
+            {
+                "faktor": f"Bukti Foto Warga ({label_ai.upper()})",
+                "nilai_fitur": f"Keyakinan AI {conf_ai*100:.0f}%",
+                "dampak": f"Menaikkan risiko api (+{setting['nilai_boost']} poin)"
+            }
         ])
         skor_awal = min(100.0, 55.0 + setting["nilai_boost"])
         cur = conn.execute("""
@@ -304,11 +317,13 @@ async def create_report(
         "valid": bool(valid), "alasan_tidak_valid": alasan, "hotspot_id": linked_id
     }
 
+
 class FieldCheckIn(BaseModel):
     hotspot_id: int
     hasil: str
     catatan: str = ""
     petugas: str = "Petugas BPBD/Manggala Agni"
+
 
 @app.post("/api/field-checks", dependencies=[Depends(get_current_user)])
 def submit_field_check(payload: FieldCheckIn):
@@ -329,6 +344,7 @@ def submit_field_check(payload: FieldCheckIn):
     conn.close()
     return {"status": "ok", "message": "Hasil cek lapangan tersimpan ke dataset latih"}
 
+
 @app.get("/api/admin/overview", dependencies=[Depends(require_admin)])
 def admin_overview():
     conn = get_connection()
@@ -339,11 +355,13 @@ def admin_overview():
     conn.close()
     return {"setting": setting, "logs": logs, "subscriptions": subs, "total_field_checks": total_checks}
 
+
 class SettingUpdate(BaseModel):
     ambang_tinggi: float
     ambang_sedang: float
     radius_validasi_km: float
     nilai_boost: float
+
 
 @app.put("/api/admin/settings", dependencies=[Depends(require_admin)])
 def update_settings(payload: SettingUpdate):
@@ -358,6 +376,7 @@ def update_settings(payload: SettingUpdate):
     conn.commit()
     conn.close()
     return {"status": "ok"}
+
 
 @app.post("/api/admin/retrain", dependencies=[Depends(require_admin)])
 def trigger_retrain():
@@ -375,27 +394,46 @@ def trigger_retrain():
     conn.close()
     return {"status": "ok", "versi_baru": new_ver}
 
-@app.post("/api/telegram/subscribe", dependencies=[Depends(get_current_user)])
+
+@app.post("/api/telegram/subscribe", dependencies=[Depends(require_admin)])
 def add_telegram_sub(chat_id: str = Form(...), nama: str = Form("Petugas"), wilayah: str = Form("SEMUA")):
     conn = get_connection()
     existing = conn.execute("SELECT id FROM subscriptions WHERE chat_id = ?", (chat_id,)).fetchone()
     if existing:
-        conn.execute("UPDATE subscriptions SET aktif = 1, wilayah = ? WHERE chat_id = ?", (wilayah, chat_id))
+        conn.execute("UPDATE subscriptions SET aktif = 1, nama = ?, wilayah = ? WHERE chat_id = ?", (nama, wilayah, chat_id))
     else:
         conn.execute("INSERT INTO subscriptions (chat_id, nama, wilayah, aktif) VALUES (?, ?, ?, 1)", (chat_id, nama, wilayah))
     conn.commit()
     conn.close()
     return {"status": "ok"}
 
+
+@app.delete("/api/telegram/subscribe/{sub_id}", dependencies=[Depends(require_admin)])
+def delete_telegram_subscriber(sub_id: int):
+    conn = get_connection()
+    try:
+        sub = conn.execute("SELECT id FROM subscriptions WHERE id = ?", (sub_id,)).fetchone()
+        if not sub:
+            raise HTTPException(status_code=404, detail="Penerima tidak ditemukan")
+        conn.execute("DELETE FROM subscriptions WHERE id = ?", (sub_id,))
+        conn.commit()
+        return {"status": "ok", "message": "Penerima berhasil dihapus"}
+    finally:
+        conn.close()
+
+
 @app.get("/")
 def serve_home():
     return FileResponse("frontend/index.html")
+
 
 class LoginRequest(BaseModel):
     email: str
     password: str
 
+
 _gagal_login = {}
+
 
 @app.post("/api/login")
 def login_email(payload: LoginRequest):
@@ -421,5 +459,6 @@ def login_email(payload: LoginRequest):
         "token": token,
         "user": {"email": user["email"], "nama": user["nama"], "role": user["role"]},
     }
+
 
 app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
