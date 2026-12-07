@@ -1,0 +1,8 @@
+venv/
+.env
+.git/
+__pycache__/
+*.pyc
+*.db
+ml_training/
+yolov8n.pt
