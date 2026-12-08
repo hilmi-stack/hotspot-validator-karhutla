@@ -1,4 +1,6 @@
 import os
+import hashlib
+from .security import ITERASI
 import sqlite3
 from dotenv import load_dotenv
 
@@ -132,6 +134,23 @@ def init_db():
     if cur.fetchone()[0] == 0:
         cur.execute("INSERT INTO users (email, nama, role) VALUES ('admin@karhutla.id', 'Admin Utama', 'admin')")
         cur.execute("INSERT INTO users (email, nama, role) VALUES ('petugas@karhutla.id', 'Tim Lapangan', 'petugas')")
+
+            def _hash_pw(pw):
+        salt = os.urandom(16)
+        dk = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), salt, ITERASI)
+        return f"pbkdf2_sha256${ITERASI}${salt.hex()}${dk.hex()}"
+
+    for email, env_name in (
+        ("admin@karhutla.id", "ADMIN_PASSWORD"),
+        ("petugas@karhutla.id", "PETUGAS_PASSWORD"),
+    ):
+        pw = os.environ.get(env_name)
+        if pw:
+            cur.execute(
+                "UPDATE users SET password_hash = ? WHERE email = ? "
+                "AND (password_hash IS NULL OR password_hash = '')",
+                (_hash_pw(pw), email),
+            )
 
     conn.commit()
     conn.close()
