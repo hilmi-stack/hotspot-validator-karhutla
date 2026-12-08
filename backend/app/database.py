@@ -8,6 +8,11 @@ load_dotenv()
 
 DB_PATH = "backend/hotspot_validator.db"
 
+def _hash_pw(pw):
+    salt = os.urandom(16)
+    dk = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), salt, ITERASI)
+    return f"pbkdf2_sha256${ITERASI}${salt.hex()}${dk.hex()}"
+
 def get_connection():
     conn = sqlite3.connect(DB_PATH, check_same_thread=False)
     conn.row_factory = sqlite3.Row
@@ -135,7 +140,7 @@ def init_db():
         cur.execute("INSERT INTO users (email, nama, role) VALUES ('admin@karhutla.id', 'Admin Utama', 'admin')")
         cur.execute("INSERT INTO users (email, nama, role) VALUES ('petugas@karhutla.id', 'Tim Lapangan', 'petugas')")
 
-            def _hash_pw(pw):
+    def _hash_pw(pw):
         salt = os.urandom(16)
         dk = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), salt, ITERASI)
         return f"pbkdf2_sha256${ITERASI}${salt.hex()}${dk.hex()}"
